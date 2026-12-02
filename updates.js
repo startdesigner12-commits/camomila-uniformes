@@ -5,7 +5,7 @@
    Verifica ao abrir e a cada 10 minutos. Ninguém precisa baixar instalador de novo. */
 (() => {
   'use strict';
-  const CURRENT='1.7.2';
+  const CURRENT='1.7.3';
   const PREFIX = 'camomila-app-', META = 'camomila-meta';
   // De onde vêm as atualizações: no PC (servidor local do instalador) busca na versão publicada; online, no próprio site.
   const CFG = window.START_CONFIG || {};

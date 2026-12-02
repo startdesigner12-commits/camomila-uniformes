@@ -137,6 +137,7 @@
 
   window.mmLogout = async function () {
     try { if (supa) await supa.auth.signOut({ scope: 'local' }); } catch (_) {}
+    try { $('authPin').value = ''; } catch (_) {}
     location.reload();
   };
   window.mmSupabase = () => supa;
@@ -244,7 +245,12 @@
       history.replaceState(null, '', location.pathname);
       show(/expired/i.test(hash.get('error_code') || '') ? 'Esse link venceu ou já foi usado. Peça outro em "Esqueci o PIN".' : 'Não foi possível usar esse link. Peça outro em "Esqueci o PIN".');
     }
-    ($('authUser').value ? $('authPin') : $('authUser')).focus();
+    // Sempre pede o PIN: apaga qualquer PIN que o navegador tente preencher sozinho.
+    const pinEl = $('authPin'); let typed = false;
+    ['keydown', 'paste'].forEach(e => pinEl.addEventListener(e, () => { typed = true; }));
+    const wipe = () => { if (!typed) pinEl.value = ''; };
+    wipe(); [100, 400, 1000, 2000].forEach(ms => setTimeout(wipe, ms));
+    ($('authUser').value ? pinEl : $('authUser')).focus();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

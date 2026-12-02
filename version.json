@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.2",
-  "notes": "Botões legíveis e contato da Camomila no rodapé.",
+  "version": "1.7.3",
+  "notes": "Login: PIN sempre pedido e olho do PIN corrigido.",
   "releases": [
+    {
+      "version": "1.7.3",
+      "date": "02/12/2026",
+      "changes": [
+        "O PIN não fica mais salvo: toda vez que sair ou abrir o app, ele pede o PIN.",
+        "Ícone de mostrar/esconder o PIN corrigido (só um olho).",
+        "App de Windows com janela própria."
+      ]
+    },
     {
       "version": "1.7.2",
       "date": "02/12/2026",
