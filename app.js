@@ -429,11 +429,12 @@
           <div class="os-row two"><label>Detalhes / personalização<input data-p="details" value="${esc(p.details || '')}" placeholder="Ex.: escudo no peito, nomes e números nas costas"></label><label>Valor unitário (opcional)<input data-p="unit" data-money inputmode="decimal" value="${p.unit ? C.brl(p.unit).replace('R$', '').trim() : ''}" placeholder="0,00"></label></div>
         </div></div></section>`;
   }
-  function openOS(id) {
+  function openOS(id, prefill) {
     const s = get('settings'), existing = id ? find('os', id) : null, sug = osSuggestions();
     const o = existing ? JSON.parse(JSON.stringify(existing)) : { id: C.uid('os'), number: C.nextNumber(get('os')), date: today(), due: C.defaultDue(today(), s.dueDays, s.holidays), status: 'aberta', contact: '', phone: '', pieces: [{}], notes: '', showPrices: false, createdAt: new Date().toISOString() };
+    if (prefill) Object.assign(o, prefill);
     const dl = (idd, arr) => `<datalist id="${idd}">${arr.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
-    const m = modal({ title: existing ? `Ordem de serviço ${osNum(o.number)}` : 'Nova ordem de serviço', wide: true, draft: 'os-' + (existing ? o.id : 'novo'), reopen: () => openOS(id),
+    const m = modal({ title: existing ? `Ordem de serviço ${osNum(o.number)}` : 'Nova ordem de serviço', wide: true, draft: prefill ? 'os-orc-' + (prefill.quoteId || '') : 'os-' + (existing ? o.id : 'novo'), reopen: () => openOS(id, prefill),
       body: `<form class="form os-form" data-form>${clientField(o.clientId, 'producao')}
         <label>Contato<input data-f="contact" value="${esc(o.contact || '')}" placeholder="Quem fala pelo cliente (ex.: Everton)"></label><label>WhatsApp do contato<input data-f="phone" data-phone inputmode="tel" value="${esc(o.phone || '')}" placeholder="(99) 99999-9999"></label>
         <label>Criado em<input type="date" data-f="date" value="${o.date}" required></label><label>Entrega prevista<input type="date" data-f="due" value="${o.due || ''}"></label>
@@ -488,7 +489,9 @@
         const noQty = pieces.findIndex(p => !osPieceQty(p)); if (noQty >= 0) throw new Error(`Peça ${noQty + 1}: digite a quantidade em pelo menos um tamanho.`);
         const noModel = pieces.findIndex(p => !p.model); if (noModel >= 0) throw new Error(`Peça ${noModel + 1}: escreva o modelo.`);
         Object.assign(o, { clientId, pieces, contact: m.q('[data-f=contact]').value.trim(), phone: m.q('[data-f=phone]').value.trim(), date: C.iso(m.q('[data-f=date]').value) || today(), due: C.iso(m.q('[data-f=due]').value) || '', status: m.q('[data-f=status]').value, notes: m.q('[data-f=notes]').value.trim(), showPrices: m.q('[data-f=showPrices]').checked, updatedAt: new Date().toISOString() });
-        upsert('os', o); return true;
+        upsert('os', o);
+        if (o.quoteId) { const q = find('quotes', o.quoteId); if (q && q.osId !== o.id) { q.osId = o.id; upsert('quotes', q); } }
+        return true;
       } catch (err) { toast(err.message); return false; }
     };
     m.q('[data-x=save]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); toast(`OS ${osNum(o.number)} salva.`); } };
@@ -577,7 +580,7 @@
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
         <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${models.map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
-      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${existing && existing.status !== 'aprovado' ? '<button data-x="approve">Aprovar → pedido</button>' : ''}<button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
+      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${existing && existing.status !== 'aprovado' ? '<button data-x="approve">Aprovar → pedido</button>' : ''}<button data-x="to-os">${qd.osId && find('os', qd.osId) ? 'Ver ordem de serviço' : 'Gerar ordem de serviço'}</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
     bindClientField(m); bindItems(m);
     const save = () => {
       try {
@@ -589,7 +592,33 @@
     m.q('[data-x=save]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); toast('Orçamento salvo.'); } };
     m.q('[data-x=pdf]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quotePdf(qd.id); } };
     if (m.q('[data-x=approve]')) m.q('[data-x=approve]').onclick = () => { if (save()) { m.clearDraft(); m.close(); approveQuote(qd.id); } };
+    m.q('[data-x=to-os]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quoteToOS(qd.id); } };
     if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Excluir este orçamento?')) { m.clearDraft(); removeById('quotes', qd.id); m.close(); render(); } };
+  }
+  // Orçamento → Ordem de serviço: abre a OS já preenchida (dá para mudar tudo antes de salvar).
+  function quoteOSData(q) {
+    const pieces = [], byKey = {};
+    (q.items || []).forEach(it => {
+      const key = [it.product || '', it.color || '', it.unit || 0].join('|');
+      let p = byKey[key];
+      if (!p) { p = byKey[key] = { model: it.product || '', fabric: '', color: it.color || '', details: '', unit: it.unit || 0, img: '', sizes: {}, kids: false }; pieces.push(p); }
+      const sz = (it.size || 'Único').trim().toUpperCase(), n = Math.max(0, Math.floor(Number(it.qty) || 0));
+      if (n) p.sizes[sz] = (p.sizes[sz] || 0) + n;
+    });
+    pieces.forEach(p => { p.kids = OS_SIZES_KIDS.some(k => p.sizes[k] > 0); });
+    if (q.img && pieces[0]) pieces[0].img = q.img;
+    return { clientId: q.clientId, contact: q.contact || '', pieces: pieces.length ? pieces : [{}], notes: [q.title, q.notes].filter(Boolean).join(' · '), quoteId: q.id };
+  }
+  async function quoteToOS(id) {
+    const q = find('quotes', id); if (!q) return;
+    const old = q.osId && find('os', q.osId);
+    if (!old) return openOS(null, quoteOSData(q));
+    if (await confirmBox(`Este orçamento já tem a OS ${osNum(old.number)}. Quer atualizar a OS com os dados atuais do orçamento? Em "Cancelar", a OS abre como está.`, 'Atualizar')) {
+      const d = quoteOSData(q);
+      d.pieces.forEach(p => { const was = (old.pieces || []).find(x => (x.model || '').toLowerCase() === (p.model || '').toLowerCase() && (x.color || '').toLowerCase() === (p.color || '').toLowerCase()); if (was) { p.fabric = p.fabric || was.fabric || ''; p.details = was.details || ''; p.img = p.img || was.img || ''; } });
+      return openOS(old.id, d);
+    }
+    openOS(old.id);
   }
   function quotePdf(id) { const q = find('quotes', id); if (q) window.CamomilaPDF.quote(q, { client: find('clients', q.clientId), company: get('company'), settings: get('settings') }); }
   function approveQuote(id) {
