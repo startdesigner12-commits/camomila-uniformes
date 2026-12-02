@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.6",
-  "notes": "Preparação para o app de Android.",
+  "version": "1.8.7",
+  "notes": "\"Feito por\" em orçamentos, pedidos e ordens de serviço.",
   "releases": [
+    {
+      "version": "1.8.7",
+      "date": "02/12/2026",
+      "changes": [
+        "Cada orçamento, pedido e ordem de serviço novo guarda quem fez e mostra \"Feito por (nome)\" na lista, no quadro e no título da janela.",
+        "A folha da OS dos setores também mostra quem fez."
+      ]
+    },
     {
       "version": "1.8.6",
       "date": "02/12/2026",
@@ -257,11 +265,11 @@
     },
     {
       "path": "app.css",
-      "size": 37484
+      "size": 37620
     },
     {
       "path": "app.js",
-      "size": 151554
+      "size": 152536
     },
     {
       "path": "auth.js",
@@ -293,7 +301,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 54312
+      "size": 54503
     },
     {
       "path": "push.js",
@@ -336,5 +344,5 @@
       "size": 161628
     }
   ],
-  "bytes": 940013
+  "bytes": 941322
 }

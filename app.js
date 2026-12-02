@@ -26,7 +26,19 @@
     try { const v = JSON.parse(raw); return Array.isArray(v) ? v : (DEFAULTS[name] ? DEFAULTS[name]() : []); } catch (_) { return DEFAULTS[name] ? DEFAULTS[name]() : []; }
   }
   const put = (name, value) => localStorage.setItem(K[name], JSON.stringify(value));
-  function upsert(name, item) { const list = get(name), i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.unshift(item); put(name, list); return item; }
+  // Quem fez: orçamento, pedido e OS novos levam o nome de quem estava logado ("Feito por Isabela").
+  const AUTHORED = ['quotes', 'orders', 'os'];
+  function meName() { const se = window.MM_SESSION || {}; const n = (se.fullName || se.username || '').trim(); return n ? n.split(/\s+/)[0].replace(/^./, c => c.toUpperCase()) : ''; }
+  function upsert(name, item) {
+    const list = get(name), i = list.findIndex(x => x.id === item.id);
+    if (AUTHORED.includes(name)) {
+      const se = window.MM_SESSION || {};
+      if (i < 0) { item.createdBy = meName(); item.createdByUser = se.username || ''; }
+      else if (!item.createdBy && list[i].createdBy) { item.createdBy = list[i].createdBy; item.createdByUser = list[i].createdByUser; }
+    }
+    if (i >= 0) list[i] = item; else list.unshift(item); put(name, list); return item;
+  }
+  const byLine = x => x && x.createdBy ? `<small class="by">Feito por <b>${esc(x.createdBy)}</b></small>` : '';
   function removeById(name, id) { put(name, get(name).filter(x => x.id !== id)); }
   const find = (name, id) => get(name).find(x => x.id === id);
   function state() { return { clients: get('clients'), services: get('services'), stages: get('stages'), orders: get('orders'), jobs: get('jobs'), payments: get('payments'), costCategories: get('costCats'), costs: get('costs'), reminders: get('reminders') }; }
@@ -359,7 +371,7 @@
         const list = orders.filter(o => stageOf(o) === s.id && (ui.ordPeriod && ui.ordPeriod !== 'todos' ? inPeriod(o) : recentDone(o))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
         const pcs = list.reduce((a, o) => a + C.piecesOf(o.items), 0);
         const bc = stageColor(s, i);
-        return `<div class="col" style="border:2px solid ${bc}" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div><div class="kacts"><button class="small" data-act="order-open" data-id="${o.id}">✎ Editar</button><button class="small danger" data-act="order-del" data-id="${o.id}">Excluir</button></div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
+        return `<div class="col" style="border:2px solid ${bc}" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div>${byLine(o)}<div class="kacts"><button class="small" data-act="order-open" data-id="${o.id}">✎ Editar</button><button class="small danger" data-act="order-del" data-id="${o.id}">Excluir</button></div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
       }).join('')}</div>`;
     el.querySelectorAll('.kcard').forEach(card => {
       card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.order); card.classList.add('dragging'); });
@@ -389,7 +401,7 @@
     list.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
     el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Buscar cliente, número ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select></div>
       <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>#</th><th>Cliente</th><th>Peças</th><th>Prazo</th><th>Etapa</th><th class="right">Total</th><th>Pagamento</th></tr></thead><tbody>
-      ${list.map(o => { const total = C.orderTotal(o), st = C.paymentStatus(total, C.paymentsFor('order', o.id, pays)); return `<tr class="click" data-act="order-open" data-id="${o.id}"><td>#${o.number}</td><td><b>${esc(clientName(o.clientId))}</b></td><td data-l="Peças">${C.piecesOf(o.items)}</td><td>${dueTag(o.due, C.orderDone(o))}</td><td data-l="Etapa">${esc(stages.get(o.stageId) || s.stages[0]?.name || '')}</td><td class="right nowrap">${C.brl(total)}</td><td>${pill(st)}</td></tr>`; }).join('')}
+      ${list.map(o => { const total = C.orderTotal(o), st = C.paymentStatus(total, C.paymentsFor('order', o.id, pays)); return `<tr class="click" data-act="order-open" data-id="${o.id}"><td>#${o.number}</td><td><b>${esc(clientName(o.clientId))}</b>${byLine(o)}</td><td data-l="Peças">${C.piecesOf(o.items)}</td><td>${dueTag(o.due, C.orderDone(o))}</td><td data-l="Etapa">${esc(stages.get(o.stageId) || s.stages[0]?.name || '')}</td><td class="right nowrap">${C.brl(total)}</td><td>${pill(st)}</td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
     el.querySelector('[data-search=ordersFilter]').value = f;
   }
@@ -427,13 +439,13 @@
         <div class="os-mid">${img ? `<span class="os-img" style="background-image:url('${img.img}')"></span>` : '<span class="os-img empty">✂</span>'}
           <div><h3>${esc(clientName(o.clientId))}</h3>${o.contact ? `<div class="muted">Contato: ${esc(o.contact)}</div>` : ''}<ul class="os-lines">${lines || '<li class="muted">Sem peças ainda</li>'}</ul></div></div>
         <div class="os-foot"><div><span class="os-pcs">${pcs}</span> peças</div><div class="${osLate(o) ? 'late-txt' : 'muted'}">${o.due ? `${osLate(o) ? 'Atrasada · ' : 'Entrega '}${C.br(o.due)}` : 'Sem data de entrega'}</div></div>
-        <div class="os-acts">${acts(o)}</div>
+        ${byLine(o)}<div class="os-acts">${acts(o)}</div>
       </article>`;
     };
     const statusSel = o => { const st = OS_STATUS[o.status] || OS_STATUS.aberta; return `<select class="os-st ${st.cls}" data-os-status="${o.id}" aria-label="Situação">${Object.entries(OS_STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`; };
     const row = o => { const img = (o.pieces || []).find(p => p.img);
       return `<tr class="click ${osLate(o) ? 'late' : ''}" data-act="os-edit" data-id="${o.id}"><td><b>${osNum(o.number)}</b></td>
-        <td><div class="os-li-c">${img ? `<span class="os-thumb" style="background-image:url('${img.img}')"></span>` : ''}<div><b>${esc(clientName(o.clientId))}</b>${o.contact ? `<small class="muted" style="display:block">${esc(o.contact)}</small>` : ''}</div></div></td>
+        <td><div class="os-li-c">${img ? `<span class="os-thumb" style="background-image:url('${img.img}')"></span>` : ''}<div><b>${esc(clientName(o.clientId))}</b>${o.contact ? `<small class="muted" style="display:block">${esc(o.contact)}</small>` : ''}${byLine(o)}</div></div></td>
         <td data-l="Peças">${(o.pieces || []).map(p => `<div><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
         <td data-l="Total" class="nowrap"><b>${osPieces(o)}</b> pç</td><td data-l="Entrega" class="${osLate(o) ? 'late-txt' : ''}">${o.due ? C.br(o.due) : '—'}</td><td>${statusSel(o)}</td>
         <td><div class="qacts">${acts(o)}</div></td></tr>`; };
@@ -477,7 +489,7 @@
     const o = existing ? JSON.parse(JSON.stringify(existing)) : { id: C.uid('os'), number: C.nextNumber(get('os')), date: today(), due: C.defaultDue(today(), s.dueDays, s.holidays), status: 'aberta', contact: '', phone: '', pieces: [{}], notes: '', showPrices: false, createdAt: new Date().toISOString() };
     if (prefill) Object.assign(o, prefill);
     const dl = (idd, arr) => `<datalist id="${idd}">${arr.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
-    const m = modal({ title: existing ? `Ordem de serviço ${osNum(o.number)}` : 'Nova ordem de serviço', wide: true, draft: prefill ? 'os-orc-' + (prefill.quoteId || '') : 'os-' + (existing ? o.id : 'novo'), reopen: () => openOS(id, prefill),
+    const m = modal({ title: existing ? `Ordem de serviço ${osNum(o.number)}${o.createdBy ? ' · feito por ' + o.createdBy : ''}` : 'Nova ordem de serviço', wide: true, draft: prefill ? 'os-orc-' + (prefill.quoteId || '') : 'os-' + (existing ? o.id : 'novo'), reopen: () => openOS(id, prefill),
       body: `<form class="form os-form" data-form>${clientField(o.clientId, 'producao')}
         <label>Contato<input data-f="contact" value="${esc(o.contact || '')}" placeholder="Quem fala pelo cliente (ex.: Everton)"></label><label>WhatsApp do contato<input data-f="phone" data-phone inputmode="tel" value="${esc(o.phone || '')}" placeholder="(99) 99999-9999"></label>
         <label>Criado em<input type="date" data-f="date" value="${o.date}" required></label><label>Entrega prevista<input type="date" data-f="due" value="${o.due || ''}"></label>
@@ -593,7 +605,7 @@
       <div class="qchips">${chips.map(([k, l, n]) => `<button data-act="quote-filter" data-f="${k}" class="${f === k ? 'sel' : ''}">${l} <span>${n}</span></button>`).join('')}</div>
       <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Nº</th><th>Cliente</th><th>Itens</th><th>Data</th><th>Válido até</th><th class="right">Total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${list.map(x => { const st = quoteStatus(x), c = find('clients', x.clientId) || {}, until = C.shift(x.date, Number(x.validDays) || 15), prods = [...new Set((x.items || []).map(i => i.product).filter(Boolean))].join(', ');
-        return `<tr class="click" data-act="quote-edit" data-id="${x.id}"><td><b>${String(x.number).padStart(3, '0')}</b></td><td><b>${esc(clientName(x.clientId))}</b>${x.contact ? `<small class="muted" style="display:block">${esc(x.contact)}</small>` : ''}</td>
+        return `<tr class="click" data-act="quote-edit" data-id="${x.id}"><td><b>${String(x.number).padStart(3, '0')}</b></td><td><b>${esc(clientName(x.clientId))}</b>${x.contact ? `<small class="muted" style="display:block">${esc(x.contact)}</small>` : ''}${byLine(x)}</td>
           <td data-l="Itens">${x.title && x.title !== 'Orçamento' ? `<b class="qtitle">${esc(x.title)}</b>` : ''}<span${x.title && x.title !== 'Orçamento' ? ' class="muted"' : ''} style="display:block">${esc(prods || '—')}</span><small class="muted" style="display:block">${C.piecesOf(x.items)} peças</small></td><td data-l="Data">${C.br(x.date)}</td><td data-l="Válido até" class="${st === 'vencido' ? 'late-txt' : ''}">${C.br(until)}</td>
           <td class="right nowrap"><b>${C.brl(C.itemsTotal(x.items))}</b></td><td>${QUOTE_TAG[st]}</td>
           <td><div class="qacts"><button class="small" data-act="quote-edit" data-id="${x.id}">✎ Editar</button><button class="small" data-act="quote-pdf" data-id="${x.id}">🖼 Imagem</button><button class="small" data-act="quote-dup" data-id="${x.id}" title="Fazer outro igual">Duplicar</button>
@@ -618,7 +630,7 @@
     const s = get('settings'), existing = id ? find('quotes', id) : null;
     const qd = existing || { id: C.uid('orc'), number: C.nextNumber(get('quotes')), date: today(), validDays: s.quoteValidity, items: [], notes: '', status: 'aberto', title: '', contact: '' };
     const models = [...new Set(get('products').filter(p => p.active !== false).map(p => p.name).concat(D.osModels || [], get('quotes').flatMap(x => (x.items || []).map(i => i.product))).filter(Boolean))];
-    const m = modal({ title: existing ? `Orçamento ${String(qd.number).padStart(3, '0')}` : 'Novo orçamento', wide: true, draft: 'orcamento-' + (existing ? qd.id : 'novo'), reopen: () => openQuote(id),
+    const m = modal({ title: existing ? `Orçamento ${String(qd.number).padStart(3, '0')}${qd.createdBy ? ' · feito por ' + qd.createdBy : ''}` : 'Novo orçamento', wide: true, draft: 'orcamento-' + (existing ? qd.id : 'novo'), reopen: () => openQuote(id),
       body: `<form class="form" data-form>${clientField(qd.clientId, 'producao')}<label>Data<input type="date" data-f="date" value="${qd.date}" required></label><label>Validade (dias)<input type="number" min="1" data-f="validDays" value="${qd.validDays}"></label>
         <label>Contato<input data-f="contact" value="${esc(qd.contact || '')}" placeholder="Com quem você fala (ex.: Juarez)"></label>
         <label>Título (opcional)<input data-f="title" value="${esc(qd.title && qd.title !== 'Orçamento' ? qd.title : '')}" placeholder="Ex.: Uniformes da equipe 2027"></label>
@@ -708,7 +720,7 @@
         <div class="list" style="margin-top:8px">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b> <small>${C.br(p.date)} · ${methodLabel(p.method)}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div><button type="button" class="small danger" data-x="pay-del" data-id="${p.id}">✕</button></div>`).join('')}</div>
         <div class="actions" style="margin-top:8px"><button type="button" class="small primary" data-x="pay">＋ Registrar pagamento</button></div></div>`
       : `<h3>Entrada (opcional)</h3><label>Valor da entrada<input data-f="entry" inputmode="decimal" placeholder="0,00"></label><label>Forma<select data-f="entryMethod">${methodOptions()}</select></label>`;
-    const m = modal({ title: existing ? `Pedido #${o.number}` : 'Novo pedido', wide: true, draft: 'pedido-' + (existing ? o.id : 'novo'), reopen: () => openOrder(id),
+    const m = modal({ title: existing ? `Pedido #${o.number}${o.createdBy ? ' · feito por ' + o.createdBy : ''}` : 'Novo pedido', wide: true, draft: 'pedido-' + (existing ? o.id : 'novo'), reopen: () => openOrder(id),
       body: `<form class="form" data-form>${clientField(o.clientId, 'producao')}<label>Data do pedido<input type="date" data-f="date" value="${o.date}" required></label><label>Prazo de entrega <span class="hint">(${s.dueDays} dias úteis; pode mudar)</span><input type="date" data-f="due" value="${o.due || ''}"></label>
         <label class="wide">Etapa<select data-f="stage">${stages.map(x => `<option value="${x.id}" ${x.id === o.stageId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <h3>Itens</h3>${itemsEditor(o.items)}<label class="wide">Observações<textarea data-f="notes" rows="2">${esc(o.notes)}</textarea></label>${payBox}</form>`,

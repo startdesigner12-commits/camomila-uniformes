@@ -418,7 +418,7 @@
         ${rows.map(r => `<tr><td class="q">${r.n}</td><td>${esc(r.model)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</td><td class="c">${esc(r.color || '—')}</td><td class="t">${esc(r.size)}</td></tr>`).join('') || '<tr><td colspan="4" class="emp">Sem peças</td></tr>'}
         </tbody><tfoot><tr><td class="q">${total}</td><td colspan="3">peças no total</td></tr></tfoot></table>
         ${imgs.length ? `<div class="art">${imgs.map(src => `<div><img src="${esc(src)}" alt=""></div>`).join('')}</div>` : ''}</div>
-      ${o.notes ? `<div class="ob"><b>Obs.:</b> ${esc(o.notes)}</div>` : ''}</section>`;
+      ${o.notes || o.createdBy ? `<div class="ob">${o.notes ? `<b>Obs.:</b> ${esc(o.notes)}` : ''}${o.createdBy ? `<span class="fb">Feito por ${esc(o.createdBy)}</span>` : ''}</div>` : ''}</section>`;
     const pages = []; for (let i = 0; i < sectors.length; i += 2) pages.push(sectors.slice(i, i + 2));
     const G = '#4e8a10', Y = '#f5c518';
     const css = `@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}body{font:12px/1.35 Montserrat,Arial,Helvetica,sans-serif;color:#2b2724;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -436,7 +436,7 @@
     .q{width:15mm;text-align:center;font-weight:800}.c{width:28mm}.t{width:24mm;text-align:center;font-weight:900;font-size:14px}th.t,th.c{font-size:10px}
     tfoot td{border:0;border-top:2px solid ${G};font-weight:800;background:none!important}tfoot .q{font-size:15px;color:${G}}.emp{text-align:center;color:#999}
     .art{width:44mm;display:flex;flex-direction:column;gap:2mm}.art div{flex:1;min-height:0;max-height:38mm;border:1px solid #e8e0d0;border-radius:2mm;display:flex;align-items:center;justify-content:center;padding:1mm;background:#fbf8f1}.art img{max-width:100%;max-height:100%;object-fit:contain}
-    .ob{font-size:10.5px;color:#4a443e;border-top:1px dashed #e0d7c6;padding-top:1.5mm;max-height:12mm;overflow:hidden}
+    .ob{font-size:10.5px;color:#4a443e;border-top:1px dashed #e0d7c6;padding-top:1.5mm;max-height:12mm;overflow:hidden;display:flex;gap:4mm}.ob .fb{margin-left:auto;color:#8a8178;white-space:nowrap}
     .dense td{padding:1mm 2.5mm;font-size:11.5px}.dense .t{font-size:12.5px}.dense2 td{padding:.5mm 2mm;font-size:10px}.dense2 td small{display:inline;margin-left:4px}.dense2 .t{font-size:11px}`;
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS ${num} setores</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap"><style>${css}</style></head><body>
       ${pages.map(pair => `<div class="pg">${pair.map(block).join('')}</div>`).join('')}</body></html>`;
