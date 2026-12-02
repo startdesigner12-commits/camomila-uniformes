@@ -7,15 +7,20 @@ const PREFIX = 'camomila-app-', META = 'camomila-meta';
 async function activeName() { try { const r = await (await caches.open(META)).match('active'); return r ? await r.text() : ''; } catch (_) { return ''; } }
 async function setActive(name) { await (await caches.open(META)).put('active', new Response(name)); }
 
+const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    if (!(await activeName())) {
+    // Guarda a versão que veio com o app (ou o instalador novo), se ela for mais nova que a guardada.
+    let v = null; try { v = await (await fetch('version.json', { cache: 'no-store' })).json(); } catch (_) {}
+    const cur = (await activeName()).replace(PREFIX, '');
+    if (v && (!cur || newer(v.version, cur))) {
       try {
-        const v = await (await fetch('version.json', { cache: 'no-store' })).json();
         const name = PREFIX + v.version, cache = await caches.open(name);
         const paths = ['./', 'index.html', 'sw.js', ...v.files.map(f => f.path)];
         await Promise.all(paths.map(p => fetch(p, { cache: 'no-store' }).then(r => r.ok ? cache.put(p, r) : null).catch(() => null)));
+        if (!(await cache.match('index.html'))) throw new Error('incompleto');
         await setActive(name);
+        for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== name) await caches.delete(k);
       } catch (_) { /* sem internet na primeira vez: tenta de novo na próxima */ }
     }
     await self.skipWaiting();

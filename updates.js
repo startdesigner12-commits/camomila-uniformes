@@ -5,7 +5,7 @@
    Verifica ao abrir e a cada 10 minutos. Ninguém precisa baixar instalador de novo. */
 (() => {
   'use strict';
-  const CURRENT='1.7.4';
+  const CURRENT='1.7.5';
   const PREFIX = 'camomila-app-', META = 'camomila-meta';
   // De onde vêm as atualizações: no PC (servidor local do instalador) busca na versão publicada; online, no próprio site.
   const CFG = window.START_CONFIG || {};
@@ -96,10 +96,24 @@
         navigator.serviceWorker.controller.postMessage({ type: 'apply', version: v }, [ch.port2]);
         setTimeout(() => resolve(false), 5000);
       });
-      if (!ok) { st.phase = 'available'; st.error = 'Os arquivos baixados não foram encontrados. Baixe de novo.'; paint(); return; }
+      if (!ok && !(await applyHere(v))) { st.phase = 'available'; st.error = 'Os arquivos baixados não foram encontrados. Baixe de novo.'; paint(); return; }
     }
     location.reload();
   }
+  // Plano B: troca de versão pela própria página (o service worker lê a versão ativa do mesmo lugar).
+  async function applyHere(v) {
+    try {
+      const name = PREFIX + v; if (!(await caches.has(name))) return false;
+      const cache = await caches.open(name), base = (st.latest && st.latest._base) || '';
+      for (const p of ['index.html', 'sw.js']) if (!(await cache.match(p))) { const r = await fetch(`${base}${p}?cm-update=${encodeURIComponent(v)}`, { cache: 'no-store' }); if (r.ok) await cache.put(new Request(p), new Response(await r.blob(), { headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/html' } })); }
+      const idx = await cache.match('index.html'); if (!idx) return false;
+      await cache.put(new Request('./'), idx.clone());
+      await (await caches.open(META)).put('active', new Response(name));
+      for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== name) await caches.delete(k);
+      return true;
+    } catch (e) { console.error('Atualização (plano B):', e); return false; }
+  }
+  async function now() { if (st.phase === 'available') { st.error = ''; await download(); } if (st.phase === 'ready') { try { sessionStorage.setItem('cm-updated-to', st.latest.version); } catch (_) {} apply(); } }
   function later() { st.hidden = true; paint(); }
 
   // ---- Desenho (o mesmo bloco serve para o aviso do topo e para Configurações) ----
@@ -114,7 +128,7 @@
     return '';
   }
   function bind(el) {
-    el.querySelectorAll('[data-upd]').forEach(b => b.onclick = () => ({ download, apply, later, check })[b.dataset.upd]());
+    el.querySelectorAll('[data-upd]').forEach(b => b.onclick = () => ({ download, apply, later, check, now })[b.dataset.upd]());
   }
   function paintBanner() {
     const banner = document.getElementById('updateBanner'); if (!banner) return;
@@ -123,6 +137,21 @@
     banner.innerHTML = html; bind(banner);
   }
   views.add(paintBanner);
+
+  // Aviso no canto inferior direito sempre que tiver versão nova.
+  function paintPop() {
+    let pop = document.getElementById('updPop');
+    const on = !st.hidden && st.latest && ['available', 'downloading', 'ready'].includes(st.phase);
+    if (!on) { if (pop) pop.remove(); return; }
+    if (!pop) { pop = document.createElement('div'); pop.id = 'updPop'; pop.setAttribute('role', 'status'); document.body.append(pop); }
+    const v = esc(st.latest.version), pct = st.total ? Math.min(100, st.received / st.total * 100) : 0;
+    pop.innerHTML = `<button class="x" data-upd="later" aria-label="Fechar">×</button><div class="ic">⟳</div><div class="tx"><b>Atualização ${v} disponível</b>
+      ${st.phase === 'downloading' ? `<small>Baixando… ${pct.toFixed(0)}%</small><div class="upd-bar"><div style="width:${pct.toFixed(1)}%"></div></div>` : `<small>${esc(st.latest.notes || 'Novidades no app.')}</small>`}
+      ${st.error ? `<small class="upd-err">${esc(st.error)}</small>` : ''}
+      ${st.phase !== 'downloading' ? '<button class="primary small" data-upd="now">Atualizar agora</button>' : ''}</div>`;
+    bind(pop);
+  }
+  views.add(paintPop);
 
   function renderPanel(el) {
     const draw = () => {

@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.4",
-  "notes": "Orçamento com botões \"Aprovar orçamento\" e \"Ordem de serviço\".",
+  "version": "1.7.5",
+  "notes": "Aviso de atualização no canto da tela e correção da atualização automática.",
   "releases": [
+    {
+      "version": "1.7.5",
+      "date": "02/12/2026",
+      "changes": [
+        "Quando tiver versão nova, aparece um aviso no canto inferior direito com o botão \"Atualizar agora\".",
+        "Corrigido o erro \"Os arquivos baixados não foram encontrados\" na atualização automática.",
+        "Instalar um instalador novo agora troca o app para a versão dele na hora."
+      ]
+    },
     {
       "version": "1.7.4",
       "date": "02/12/2026",
@@ -154,19 +163,19 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3279
+      "size": 3335
     },
     {
       "path": "app.css",
-      "size": 34471
+      "size": 35889
     },
     {
       "path": "app.js",
-      "size": 137692
+      "size": 140537
     },
     {
       "path": "auth.js",
-      "size": 15847
+      "size": 16248
     },
     {
       "path": "cloud-sync.js",
@@ -186,7 +195,7 @@
     },
     {
       "path": "index.html",
-      "size": 6983
+      "size": 7720
     },
     {
       "path": "manifest.webmanifest",
@@ -194,7 +203,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 41599
+      "size": 48279
     },
     {
       "path": "push.js",
@@ -202,7 +211,7 @@
     },
     {
       "path": "sw.js",
-      "size": 4014
+      "size": 4628
     },
     {
       "path": "theme.js",
@@ -210,7 +219,7 @@
     },
     {
       "path": "updates.js",
-      "size": 10962
+      "size": 13423
     },
     {
       "path": "assets/icon-180.png",
@@ -237,5 +246,5 @@
       "size": 161628
     }
   ],
-  "bytes": 905861
+  "bytes": 921073
 }
