@@ -1,12 +1,13 @@
 {
   "app": "CAMOMILA-UNIFORMES",
   "version": "1.7.3",
-  "notes": "Gerar ordem de serviço direto do orçamento; PIN sempre pedido.",
+  "notes": "OS para os setores (Corte, Mesa, Estampa, Costura) em 2 folhas A4; OS a partir do orçamento; PIN sempre pedido.",
   "releases": [
     {
       "version": "1.7.3",
       "date": "02/12/2026",
       "changes": [
+        "Imprimir OS agora gera 2 folhas A4 para a produção: Corte + Mesa numa folha, Estampa + Costura na outra. É só cortar no meio. Sem valores: quantidade, modelo, cor, tamanho e a foto da arte. A ficha completa continua no botão \"Ficha completa\".",
         "Novo botão \"Gerar ordem de serviço\" dentro do orçamento: a OS já vem preenchida (cliente, contato, modelo, cor, tamanhos, quantidades, valor e foto) e dá para mudar tudo antes de salvar.",
         "O PIN não fica mais salvo: toda vez que sair ou abrir o app, ele pede o PIN.",
         "Ícone de mostrar/esconder o PIN corrigido (só um olho).",

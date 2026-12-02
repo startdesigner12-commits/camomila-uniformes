@@ -499,7 +499,11 @@
     m.q('[data-x=to-order]').onclick = () => { if (save()) { m.clearDraft(); m.close(); osToOrder(o.id); } };
     if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox(`Excluir a OS ${osNum(o.number)}?`)) { m.clearDraft(); removeById('os', o.id); m.close(); render(); } };
   }
-  function osPdf(id) { const o = find('os', id); if (o) window.CamomilaPDF.os(o, { client: find('clients', o.clientId), company: get('company') }); }
+  function osPdf(id) {
+    const o = find('os', id); if (!o) return;
+    const ctx = { client: find('clients', o.clientId), company: get('company') };
+    window.CamomilaPDF.osSectors(o, ctx, { sectors: D.osSectors, full: () => window.CamomilaPDF.os(o, ctx) });
+  }
   function osToOrder(id) {
     const o = find('os', id); if (!o) return;
     if (o.orderId && find('orders', o.orderId)) return openOrder(o.orderId);

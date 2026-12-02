@@ -50,6 +50,7 @@ window.APP_CONFIG = {
     osFabrics: ['100% poliéster (sublimada)', 'Dry fit', 'PV', 'Algodão', 'Piquet', 'Helanca', 'Tactel', 'Brim', 'Oxford', 'Microfibra'],
     osSizes: ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG'],
     osKidsSizes: ['2', '4', '6', '8', '10', '12', '14', '16'],
+    osSectors: ['Corte', 'Mesa', 'Estampa', 'Costura'],
     dueDays: 7,          // prazo de entrega padrão, em dias úteis
     quoteValidity: 15,   // validade do orçamento, em dias
     pendingDays: 7,      // avisar cliente com pagamento pendente há X dias
