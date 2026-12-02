@@ -46,7 +46,7 @@
   // Duas áreas totalmente separadas (como Designer e Camisetas na START). Configurações é comum às duas.
   const tabOn = id => (app.tabs || {})[id] !== false;
   const AREA_PAGES = {
-    producao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'producao', ico: '✂', label: 'Pedidos e quadro' }, { id: 'orcamentos', ico: '✎', label: 'Orçamentos' }, { id: 'os', ico: '▤', label: 'Ordens de serviço' }],
+    producao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'producao', ico: '✂', label: 'Pedidos' }, { id: 'orcamentos', ico: '✎', label: 'Orçamentos' }, { id: 'os', ico: '▤', label: 'Ordens de serviço' }],
     terceirizacao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'terceirizacao', ico: '⇄', label: 'Serviços' }],
   };
   const SHARED_AREA_PAGES = [{ id: 'clientes', ico: '☺', label: 'Clientes' }, { id: 'custos', ico: '↘', label: 'Custos' }, { id: 'financeiro', ico: '$', label: 'Financeiro' },
@@ -311,12 +311,21 @@
   function renderProducao(el) {
     const tabs = [['quadro', 'Quadro de produção'], ['pedidos', 'Pedidos']];
     if (!tabs.some(t => t[0] === ui.prodTab)) ui.prodTab = 'quadro';
-    el.innerHTML = `<div class="heading"><div><h1>Pedidos e quadro</h1><div class="muted">Pedido → produção → entrega. Os orçamentos ficam na aba Orçamentos.</div></div><div class="actions"><button class="primary" data-act="order-new">＋ Pedido</button></div></div>
+    el.innerHTML = `<div class="heading"><div><h1>Pedidos</h1><div class="muted">Pedido → produção → entrega. Os orçamentos ficam na aba Orçamentos.</div></div><div class="actions"><button class="primary" data-act="order-new">＋ Pedido</button></div></div>
       <div class="tabs">${tabs.map(([k, l]) => `<button data-act="prod-tab" data-tab="${k}" class="${ui.prodTab === k ? 'sel' : ''}">${l}</button>`).join('')}</div><div data-body></div>`;
     const body = el.querySelector('[data-body]');
     if (ui.prodTab === 'quadro') renderBoard(body); else renderOrders(body);
   }
 
+  // Cor da borda do cartão de acordo com a etapa: Iniciado vermelho, Em andamento azul, Concluído amarelo, Entregue verde.
+  function stageColor(s, i) {
+    const n = (s.name || '').toLowerCase();
+    if (/conclu|pront|finaliz/.test(n)) return '#f5c518';
+    if (/entreg/.test(n)) return '#3f9a3a';
+    if (/andamento|produ/.test(n)) return '#1e88e5';
+    if (/inici|novo|aberto/.test(n)) return '#e53935';
+    return ['#e53935', '#1e88e5', '#f5c518', '#3f9a3a'][i] || 'var(--line)';
+  }
   function renderBoard(el) {
     const stages = get('stages'), orders = get('orders'), t = today();
     const firstId = stages[0] && stages[0].id, stageOf = o => stages.some(s => s.id === o.stageId) ? o.stageId : firstId;
@@ -326,7 +335,8 @@
       <div class="board">${stages.map((s, i) => {
         const list = orders.filter(o => stageOf(o) === s.id && recentDone(o)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
         const pcs = list.reduce((a, o) => a + C.piecesOf(o.items), 0);
-        return `<div class="col" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
+        const bc = stageColor(s, i);
+        return `<div class="col" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
       }).join('')}</div>`;
     el.querySelectorAll('.kcard').forEach(card => {
       card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.order); card.classList.add('dragging'); });
@@ -550,11 +560,11 @@
       <div class="qchips">${chips.map(([k, l, n]) => `<button data-act="quote-filter" data-f="${k}" class="${f === k ? 'sel' : ''}">${l} <span>${n}</span></button>`).join('')}</div>
       <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Nº</th><th>Cliente</th><th>Itens</th><th>Data</th><th>Válido até</th><th class="right">Total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${list.map(x => { const st = quoteStatus(x), c = find('clients', x.clientId) || {}, until = C.shift(x.date, Number(x.validDays) || 15), prods = [...new Set((x.items || []).map(i => i.product).filter(Boolean))].join(', ');
-        return `<tr class="click" data-act="quote-edit" data-id="${x.id}"><td><b>${String(x.number).padStart(3, '0')}</b></td><td><b>${esc(clientName(x.clientId))}</b>${x.title && x.title !== 'Orçamento' ? `<small class="muted" style="display:block">${esc(x.title)}</small>` : ''}</td>
-          <td data-l="Itens">${esc(prods || '—')}<small class="muted" style="display:block">${C.piecesOf(x.items)} peças</small></td><td data-l="Data">${C.br(x.date)}</td><td data-l="Válido até" class="${st === 'vencido' ? 'late-txt' : ''}">${C.br(until)}</td>
+        return `<tr class="click" data-act="quote-edit" data-id="${x.id}"><td><b>${String(x.number).padStart(3, '0')}</b></td><td><b>${esc(clientName(x.clientId))}</b>${x.contact ? `<small class="muted" style="display:block">${esc(x.contact)}</small>` : ''}</td>
+          <td data-l="Itens">${x.title && x.title !== 'Orçamento' ? `<b class="qtitle">${esc(x.title)}</b>` : ''}<span${x.title && x.title !== 'Orçamento' ? ' class="muted"' : ''} style="display:block">${esc(prods || '—')}</span><small class="muted" style="display:block">${C.piecesOf(x.items)} peças</small></td><td data-l="Data">${C.br(x.date)}</td><td data-l="Válido até" class="${st === 'vencido' ? 'late-txt' : ''}">${C.br(until)}</td>
           <td class="right nowrap"><b>${C.brl(C.itemsTotal(x.items))}</b></td><td>${QUOTE_TAG[st]}</td>
-          <td><div class="qacts"><button class="small" data-act="quote-pdf" data-id="${x.id}">🖼 Imagem</button>${c.phone ? `<button class="small" data-act="quote-wa" data-id="${x.id}" title="Mandar pelo WhatsApp">WhatsApp</button>` : ''}<button class="small" data-act="quote-dup" data-id="${x.id}" title="Fazer outro igual">Duplicar</button>
-            ${st === 'aprovado' ? `<button class="small" data-act="quote-order" data-id="${x.id}">Ver pedido</button>` : st === 'recusado' ? `<button class="small" data-act="quote-reopen" data-id="${x.id}">Reabrir</button>` : `<button class="small" data-act="quote-refuse" data-id="${x.id}">Recusado</button><button class="small primary" data-act="quote-approve" data-id="${x.id}">Aprovar → pedido</button>`}</div></td></tr>`; }).join('')}
+          <td><div class="qacts"><button class="small" data-act="quote-edit" data-id="${x.id}">✎ Editar</button><button class="small" data-act="quote-pdf" data-id="${x.id}">🖼 Imagem</button><button class="small" data-act="quote-dup" data-id="${x.id}" title="Fazer outro igual">Duplicar</button>
+            ${st === 'aprovado' && x.orderId ? `<button class="small" data-act="quote-order" data-id="${x.id}">Ver pedido</button>` : `<button class="small btn-ok" data-act="quote-approve" data-id="${x.id}">✓ Aprovar</button>`}<button class="small primary" data-act="quote-os" data-id="${x.id}">▤ Ordem de serviço</button></div></td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : `<div class="empty">${all.length ? 'Nenhum orçamento neste filtro.' : 'Nenhum orçamento ainda. Clique em “＋ Orçamento”.'}</div>`}</div>`;
   }
   function duplicateQuote(id) {
@@ -584,7 +594,7 @@
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
         <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${models.map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
-      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
+      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="btn-ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
     bindClientField(m); bindItems(m);
     const save = () => {
       try {
@@ -1082,7 +1092,8 @@
       case 'rep-mode': ui.rep.mode = a.dataset.mode; if (a.dataset.mode === 'custom' && !ui.rep.from) { const p = C.period('month', today()); ui.rep.from = p.from; ui.rep.to = p.to; } return render();
       case 'report-pdf': { const { from, to } = repRange(); return window.CamomilaPDF.report(C.report(areaSt(), from, to), { company: get('company'), area: ui.area, areaLabel: AREA[ui.area].label }); }
       case 'quote-new': return openQuote();
-      case 'quote-edit': return openQuote(id);
+      case 'quote-edit': e.stopPropagation(); return openQuote(id);
+      case 'quote-os': e.stopPropagation(); return quoteToOS(id);
       case 'quote-pdf': e.stopPropagation(); return quotePdf(id);
       case 'quote-approve': e.stopPropagation(); return approveQuote(id);
       case 'quote-filter': ui.quoteFilter = a.dataset.f; return render();

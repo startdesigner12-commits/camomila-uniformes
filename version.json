@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.5",
-  "notes": "Aviso de atualização no canto da tela e correção da atualização automática.",
+  "version": "1.7.6",
+  "notes": "Orçamentos com botões Editar, Imagem, Duplicar, Ver pedido e Ordem de serviço; quadro com bordas coloridas.",
   "releases": [
+    {
+      "version": "1.7.6",
+      "date": "02/12/2026",
+      "changes": [
+        "Card \"Aprovados\" corrigido (número verde legível).",
+        "Lista de orçamentos mostra o título (ex.: Uniformes) e os botões Editar, Imagem, Duplicar, Ver pedido/Aprovar e Ordem de serviço.",
+        "A aba \"Pedidos e quadro\" agora se chama só \"Pedidos\".",
+        "Quadro de produção: borda do cartão vermelha em Iniciado, azul em Em andamento, amarela em Concluído e verde em Entregue."
+      ]
+    },
     {
       "version": "1.7.5",
       "date": "02/12/2026",
@@ -167,11 +177,11 @@
     },
     {
       "path": "app.css",
-      "size": 35889
+      "size": 35961
     },
     {
       "path": "app.js",
-      "size": 140537
+      "size": 141199
     },
     {
       "path": "auth.js",
@@ -246,5 +256,5 @@
       "size": 161628
     }
   ],
-  "bytes": 921073
+  "bytes": 921807
 }
