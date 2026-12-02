@@ -23,9 +23,10 @@
   function head(ctx) { return `<div class="top"><img src="${esc(abs(app.logoPrint || app.logo))}" alt="">${company(ctx)}</div>`; }
   function doc(title, css, body) { return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head><body>${body}</body></html>`; }
 
-  function preview(title, html, extra) {
+  function preview(title, html, extra, opts = {}) {
     const host = document.createElement('div'); host.className = 'preview';
-    host.innerHTML = `<header><b>${esc(title)}</b><span class="actions"><button type="button" data-a="back">Voltar</button>${(extra || []).map((x, i) => `<button type="button" data-extra="${i}">${esc(x.label)}</button>`).join('')}<button type="button" class="primary" data-a="pdf">Gerar PDF</button></span></header><iframe title="Pré-visualização"></iframe>`;
+    const pdfBtns = opts.pages ? '<button type="button" data-a="pdf">🖨 Imprimir PDF</button><button type="button" class="primary" data-a="save">💾 Salvar PDF</button>' : '<button type="button" class="primary" data-a="pdf">Gerar PDF</button>';
+    host.innerHTML = `<header><b>${esc(title)}</b><span class="actions"><button type="button" data-a="back">Voltar</button>${(extra || []).map((x, i) => `<button type="button" data-extra="${i}">${esc(x.label)}</button>`).join('')}${pdfBtns}</span></header><iframe title="Pré-visualização"></iframe>`;
     document.body.append(host);
     const frame = host.querySelector('iframe'); frame.srcdoc = html;
     const close = () => { host.remove(); document.removeEventListener('keydown', onKey); };
@@ -38,6 +39,66 @@
       try { w.focus(); w.print(); } catch (_) { const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })); window.open(url, '_blank'); }
       setTimeout(() => { document.title = old; }, 1500);
     };
+    const saveBtn = host.querySelector('[data-a=save]');
+    if (saveBtn) saveBtn.onclick = async () => {
+      const label = saveBtn.textContent; saveBtn.disabled = true; saveBtn.textContent = 'Gerando PDF…';
+      try { await savePdf(frame.contentDocument, opts.pages, (opts.fileName || title) + '.pdf'); }
+      catch (e) { if (e && e.name !== 'AbortError') { console.error(e); alertToast('Não consegui gerar o PDF. Use "Imprimir PDF" e escolha "Salvar como PDF".'); } }
+      finally { saveBtn.disabled = false; saveBtn.textContent = label; }
+    };
+  }
+  function alertToast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 5000); }
+
+  // ---------- Salvar PDF de verdade (escolhendo a pasta) ----------
+  // Cada página A4 vira uma imagem nítida (desenhada a partir do próprio HTML) e entra num PDF montado aqui mesmo.
+  const toDataURL = async src => {
+    if (!src || src.startsWith('data:')) return src;
+    try { const b = await (await fetch(src)).blob(); return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); } catch (_) { return src; }
+  };
+  async function pageToJpeg(page, css, scale) {
+    const W = 794, H = 1123; // A4 a 96 dpi
+    const clone = page.cloneNode(true);
+    for (const img of clone.querySelectorAll('img')) img.setAttribute('src', await toDataURL(img.getAttribute('src')));
+    const xhtml = new XMLSerializer().serializeToString(clone);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject x="0" y="0" width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml" class="fo-root" style="width:${W}px;height:${H}px;background:#fff"><style>${css.replace(/(^|\})\s*body\s*\{/g, '$1 body,.fo-root{').replace(/@media screen\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '')} .pg{box-shadow:none!important;margin:0!important}</style>${xhtml}</div></foreignObject></svg>`;
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height };
+  }
+  function buildPdf(imgs) {
+    const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+    const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
+    add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const n = imgs.length, kids = imgs.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+    imgs.forEach((im, i) => {
+      const p = 3 + i * 3, PW = 595.28, PH = 841.89, content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+      obj(p, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 ${p + 1} 0 R >> >> /Contents ${p + 2} 0 R >>`));
+      obj(p + 1, () => { add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`); add(im.bytes); add('\nendstream'); });
+      obj(p + 2, () => add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+    });
+    const total = 3 + n * 3, xref = len;
+    add(`xref\n0 ${total}\n0000000000 65535 f \n` + offs.slice(1, total).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+    add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  async function savePdf(doc, selector, fileName) {
+    fileName = fileName.replace(/[\\/:*?"<>|]+/g, '-');
+    let handle = null;
+    if (window.showSaveFilePicker) { // abre a janela "Salvar como" do Windows: escolhe Área de Trabalho, Downloads…
+      handle = await window.showSaveFilePicker({ suggestedName: fileName, startIn: 'desktop', types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    }
+    const css = [...doc.querySelectorAll('style')].map(s => s.textContent).join('\n');
+    const pages = [...doc.querySelectorAll(selector)], imgs = [];
+    for (const pg of pages) imgs.push(await pageToJpeg(pg, css, 2.5));
+    const blob = buildPdf(imgs);
+    if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); alertToast('✓ PDF salvo.'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   // ---------- Orçamento detalhado (no estilo da START, em fundo branco com amarelo, cinza e verde) ----------
@@ -371,7 +432,7 @@
     .dense td{padding:1mm 2.5mm;font-size:11.5px}.dense .t{font-size:12.5px}.dense2 td{padding:.5mm 2mm;font-size:10px}.dense2 td small{display:inline;margin-left:4px}.dense2 .t{font-size:11px}`;
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS ${num} setores</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap"><style>${css}</style></head><body>
       ${pages.map(pair => `<div class="pg">${pair.map(block).join('')}</div>`).join('')}</body></html>`;
-    preview(`OS ${num} - setores - ${client.name || 'cliente'}`, html, [opts.edit && { label: 'Editar OS', onClick: opts.edit }, opts.full && { label: 'Ficha completa', onClick: opts.full }].filter(Boolean));
+    preview(`OS ${num} - setores - ${client.name || 'cliente'}`, html, [opts.edit && { label: '✎ Editar OS', onClick: opts.edit }].filter(Boolean), { pages: '.pg', fileName: `OS ${num} - ${client.name || 'cliente'}` });
   }
 
   function bars(rows, money = true) {

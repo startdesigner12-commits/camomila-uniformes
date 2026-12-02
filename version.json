@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.9",
-  "notes": "Botão Ordem de serviço dentro do pedido.",
+  "version": "1.8.0",
+  "notes": "OS: botões Imprimir PDF e Salvar PDF (escolhendo a pasta).",
   "releases": [
+    {
+      "version": "1.8.0",
+      "date": "02/12/2026",
+      "changes": [
+        "Tela da OS dos setores com os botões Voltar, Editar OS, Imprimir PDF e Salvar PDF.",
+        "Salvar PDF abre a janela do Windows para escolher onde salvar (Área de Trabalho, Downloads…).",
+        "Saiu o botão \"Ficha completa\"."
+      ]
+    },
     {
       "version": "1.7.9",
       "date": "02/12/2026",
@@ -235,7 +244,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 48279
+      "size": 53554
     },
     {
       "path": "push.js",
@@ -278,5 +287,5 @@
       "size": 161628
     }
   ],
-  "bytes": 926032
+  "bytes": 931307
 }
