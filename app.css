@@ -217,3 +217,7 @@ button.btn-ok{background:#4e8a10;color:#fff;border-color:#4e8a10;font-weight:700
 #updPop .x{position:absolute;top:6px;right:8px;border:0;background:transparent;font-size:18px;color:var(--muted,#888);cursor:pointer;padding:2px 6px}
 @keyframes updIn{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
 .qtitle{display:block;font-size:14px;text-transform:capitalize}
+.os-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.os-bar .qchips{margin:0}
+.viewsw{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}.viewsw button{border:0;border-radius:0;background:transparent;padding:8px 14px;font-weight:600}.viewsw button.sel{background:var(--accent);color:#2b2724}
+.os-li-c{display:flex;align-items:center;gap:10px}.os-thumb{width:40px;height:40px;flex:none;border-radius:8px;background:var(--panel2) center/cover;display:grid;place-items:center;color:var(--muted)}
+.os-table tr.late td:first-child{box-shadow:inset 3px 0 0 var(--bad)}.os-table .os-st{min-width:130px}

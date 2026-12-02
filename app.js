@@ -395,6 +395,7 @@
     if (q) list = list.filter(o => [clientName(o.clientId), o.contact, osNum(o.number), ...(o.pieces || []).map(p => `${p.model} ${p.fabric} ${p.color}`)].join(' ').toLowerCase().includes(q));
     list.sort((a, b) => (b.number || 0) - (a.number || 0));
     const chips = [['ativas', 'Em andamento', active.length], ['aberta', 'Abertas', by('aberta').length], ['producao', 'Em produção', by('producao').length], ['pronta', 'Prontas', by('pronta').length], ['entregue', 'Entregues', by('entregue').length], ['atrasadas', 'Atrasadas', late.length], ['todas', 'Todas', all.length]];
+    const acts = o => `<button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button><button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button><button class="small danger" data-act="os-del" data-id="${o.id}">Excluir</button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}`;
     const card = o => {
       const st = OS_STATUS[o.status] || OS_STATUS.aberta, img = (o.pieces || []).find(p => p.img), pcs = osPieces(o);
       const lines = (o.pieces || []).map(p => `<li><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.fabric ? ` <span class="muted">· ${esc(p.fabric)}</span>` : ''}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</li>`).join('');
@@ -403,9 +404,17 @@
         <div class="os-mid">${img ? `<span class="os-img" style="background-image:url('${img.img}')"></span>` : '<span class="os-img empty">✂</span>'}
           <div><h3>${esc(clientName(o.clientId))}</h3>${o.contact ? `<div class="muted">Contato: ${esc(o.contact)}</div>` : ''}<ul class="os-lines">${lines || '<li class="muted">Sem peças ainda</li>'}</ul></div></div>
         <div class="os-foot"><div><span class="os-pcs">${pcs}</span> peças</div><div class="${osLate(o) ? 'late-txt' : 'muted'}">${o.due ? `${osLate(o) ? 'Atrasada · ' : 'Entrega '}${C.br(o.due)}` : 'Sem data de entrega'}</div></div>
-        <div class="os-acts"><button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button>${(find('clients', o.clientId) || {}).phone || o.phone ? `<button class="small" data-act="os-wa" data-id="${o.id}">WhatsApp</button>` : ''}<button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}</div>
+        <div class="os-acts">${acts(o)}</div>
       </article>`;
     };
+    const statusSel = o => { const st = OS_STATUS[o.status] || OS_STATUS.aberta; return `<select class="os-st ${st.cls}" data-os-status="${o.id}" aria-label="Situação">${Object.entries(OS_STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`; };
+    const row = o => { const img = (o.pieces || []).find(p => p.img);
+      return `<tr class="click ${osLate(o) ? 'late' : ''}" data-act="os-edit" data-id="${o.id}"><td><b>${osNum(o.number)}</b></td>
+        <td><div class="os-li-c">${img ? `<span class="os-thumb" style="background-image:url('${img.img}')"></span>` : '<span class="os-thumb empty">✂</span>'}<div><b>${esc(clientName(o.clientId))}</b>${o.contact ? `<small class="muted" style="display:block">${esc(o.contact)}</small>` : ''}</div></div></td>
+        <td data-l="Peças">${(o.pieces || []).map(p => `<div><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
+        <td data-l="Total" class="nowrap"><b>${osPieces(o)}</b> pç</td><td data-l="Entrega" class="${osLate(o) ? 'late-txt' : ''}">${o.due ? C.br(o.due) : '—'}</td><td>${statusSel(o)}</td>
+        <td><div class="qacts">${acts(o)}</div></td></tr>`; };
+    const view = (() => { try { return localStorage.getItem('cm-local-os-view') || 'blocos'; } catch (_) { return 'blocos'; } })();
     el.innerHTML = `<div class="heading"><div><h1>Ordens de serviço</h1><div class="muted">Cliente, contato e cada peça com modelo, tecido, cor e grade de tamanhos. Imprime bonito e vira pedido.</div></div><div class="actions"><button class="primary" data-act="os-new">＋ Ordem de serviço</button></div></div>
       <div class="grid" style="margin-bottom:14px">
         <button class="metric acc" data-act="os-filter" data-f="aberta"><span>Abertas</span><b>${by('aberta').length}</b><small>esperando produção</small></button>
@@ -414,8 +423,9 @@
         <button class="metric ${late.length ? 'bad' : ''}" data-act="os-filter" data-f="${late.length ? 'atrasadas' : 'ativas'}"><span>Peças em andamento</span><b>${piecesOpen}</b><small>${late.length ? `${late.length} OS atrasada${late.length === 1 ? '' : 's'}` : 'nenhuma atrasada'}</small></button>
       </div>
       <div class="toolbar"><input type="search" data-search="os" placeholder="⌕ Buscar por cliente, contato, número, modelo, tecido ou cor" value="${esc(ui.search.os || '')}"></div>
-      <div class="qchips">${chips.map(([k, l, n]) => `<button data-act="os-filter" data-f="${k}" class="${f === k ? 'sel' : ''}">${l} <span>${n}</span></button>`).join('')}</div>
-      ${list.length ? `<div class="os-grid">${list.map(card).join('')}</div>` : `<div class="card"><div class="empty">${all.length ? 'Nenhuma ordem de serviço neste filtro.' : 'Nenhuma ordem de serviço ainda. Clique em “＋ Ordem de serviço”.'}</div></div>`}`;
+      <div class="os-bar"><div class="qchips">${chips.map(([k, l, n]) => `<button data-act="os-filter" data-f="${k}" class="${f === k ? 'sel' : ''}">${l} <span>${n}</span></button>`).join('')}</div>
+        <div class="viewsw" role="group" aria-label="Modo de ver"><button data-act="os-view" data-v="blocos" class="${view === 'blocos' ? 'sel' : ''}">▦ Blocos</button><button data-act="os-view" data-v="lista" class="${view === 'lista' ? 'sel' : ''}">☰ Lista</button></div></div>
+      ${list.length ? (view === 'lista' ? `<div class="card"><div class="table-wrap"><table class="table responsive os-table"><thead><tr><th>Nº</th><th>Cliente</th><th>Peças</th><th>Total</th><th>Entrega</th><th>Situação</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div></div>` : `<div class="os-grid">${list.map(card).join('')}</div>`) : `<div class="card"><div class="empty">${all.length ? 'Nenhuma ordem de serviço neste filtro.' : 'Nenhuma ordem de serviço ainda. Clique em “＋ Ordem de serviço”.'}</div></div>`}`;
   }
 
   // ---- Formulário ----
@@ -1101,7 +1111,8 @@
       case 'os-edit': if (e.target.closest('select')) return; return openOS(id);
       case 'os-filter': ui.osFilter = a.dataset.f; return render();
       case 'os-pdf': e.stopPropagation(); return osPdf(id);
-      case 'os-wa': e.stopPropagation(); return osWhatsApp(id);
+      case 'os-view': try { localStorage.setItem('cm-local-os-view', a.dataset.v); } catch (_) {} return render();
+      case 'os-del': { e.stopPropagation(); const o = find('os', id); if (!o) return; confirmBox(`Excluir a OS ${osNum(o.number)}?`).then(ok => { if (ok) { removeById('os', id); render(); toast('OS excluída.'); } }); return; }
       case 'os-dup': e.stopPropagation(); return duplicateOS(id);
       case 'os-to-order': e.stopPropagation(); return osToOrder(id);
       case 'os-order': { e.stopPropagation(); const o = find('os', id); return o && o.orderId && find('orders', o.orderId) ? openOrder(o.orderId) : toast('O pedido desta OS foi excluído.'); }

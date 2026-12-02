@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.6",
-  "notes": "Orçamentos com botões Editar, Imagem, Duplicar, Ver pedido e Ordem de serviço; quadro com bordas coloridas.",
+  "version": "1.7.7",
+  "notes": "Ordens de serviço em blocos ou lista, com botão Excluir.",
   "releases": [
+    {
+      "version": "1.7.7",
+      "date": "02/12/2026",
+      "changes": [
+        "Ordens de serviço: escolha ver em ▦ Blocos ou ☰ Lista (o app lembra a escolha).",
+        "Botão Excluir em cada OS; saiu o botão WhatsApp."
+      ]
+    },
     {
       "version": "1.7.6",
       "date": "02/12/2026",
@@ -177,11 +185,11 @@
     },
     {
       "path": "app.css",
-      "size": 35961
+      "size": 36675
     },
     {
       "path": "app.js",
-      "size": 141199
+      "size": 143511
     },
     {
       "path": "auth.js",
@@ -256,5 +264,5 @@
       "size": 161628
     }
   ],
-  "bytes": 921807
+  "bytes": 924833
 }
