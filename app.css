@@ -223,3 +223,7 @@ button.btn-ok{background:#4e8a10;color:#fff;border-color:#4e8a10;font-weight:700
 .os-table tr.late td:first-child{box-shadow:inset 3px 0 0 var(--bad)}.os-table .os-st{min-width:130px}
 .period-bar{margin:10px 0 12px}.period-old{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}.period-old select{width:auto;min-width:170px}
 .kacts{display:flex;gap:6px;margin-top:8px}.kacts button{padding:4px 10px;font-size:12px}.period-old{display:flex!important;flex-direction:row!important;margin:0}
+
+button.btn-wa{background:#25a244;color:#fff;border-color:#25a244;font-weight:700}button.btn-wa:hover{background:#1e8a39}
+button.btn-del{background:#e53935;color:#fff;border-color:#e53935;padding-left:10px;padding-right:10px}button.btn-del:hover{background:#c62828}
+.owed{color:#e53935}.cl-mail{font-size:13px;word-break:break-all}th.right{text-align:right}

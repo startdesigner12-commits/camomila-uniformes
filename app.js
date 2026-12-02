@@ -874,23 +874,24 @@
   // ======================= Clientes =======================
   function renderClients(el) {
     const prod = ui.area === 'producao', s = areaSt(), q = (ui.search.clients || '').toLowerCase(), rec = new Map(C.receivables(s).map(r => [r.clientId, r]));
-    const count = new Map(); (prod ? s.orders : s.jobs).forEach(x => count.set(x.clientId, (count.get(x.clientId) || 0) + 1));
+    const count = new Map(); (prod ? get('orders') : s.jobs).forEach(x => count.set(x.clientId, (count.get(x.clientId) || 0) + 1));
     let list = clientsOf(ui.area).sort((a, b) => a.name.localeCompare(b.name));
-    if (q) list = list.filter(c => (c.name + ' ' + c.phone + ' ' + (c.city || '')).toLowerCase().includes(q));
+    if (q) list = list.filter(c => (c.name + ' ' + c.phone + ' ' + (c.city || '') + ' ' + (c.email || '')).toLowerCase().includes(q));
     el.innerHTML = `<div class="heading"><div><h1>Clientes</h1><div class="muted">${prod ? 'Clientes finais da produção própria (WhatsApp e loja).' : 'Empresas e designers que mandam serviço para a terceirização.'} Toque para ver o histórico.</div></div><button class="primary" data-act="client-new">＋ Novo cliente</button></div>
-      <div class="toolbar"><input type="search" data-search="clients" placeholder="⌕ Buscar nome, WhatsApp ou cidade" value="${esc(ui.search.clients || '')}"></div>
-      <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>${prod ? 'Pedidos' : 'Serviços'}</th><th class="right">Deve</th><th>Último pagamento</th></tr></thead><tbody>
-      ${list.map(c => { const r = rec.get(c.id); return `<tr class="click" data-act="client-open" data-id="${c.id}"><td><b>${esc(c.name)}</b></td><td data-l="WhatsApp">${esc(c.phone || '—')}</td><td data-l="${prod ? 'Pedidos' : 'Serviços'}">${count.get(c.id) || 0}</td><td class="right nowrap">${r ? `<b style="color:#ff9b9b">${C.brl(r.owed)}</b>` : '—'}</td><td data-l="Último pgto.">${r ? C.br(r.lastPayment) : ''}</td></tr>`; }).join('')}
+      <div class="toolbar"><input type="search" data-search="clients" placeholder="⌕ Buscar nome, WhatsApp, cidade ou e-mail" value="${esc(ui.search.clients || '')}"></div>
+      <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Cidade</th><th>E-mail</th><th>${prod ? 'Pedidos' : 'Serviços'}</th><th class="right">Deve</th><th class="right">Ações</th></tr></thead><tbody>
+      ${list.map(c => { const r = rec.get(c.id); return `<tr class="click" data-act="client-open" data-id="${c.id}"><td><b>${esc(c.name)}</b></td><td data-l="WhatsApp" class="nowrap">${esc(c.phone || '—')}</td><td data-l="Cidade">${esc(c.city || '—')}</td><td data-l="E-mail">${c.email ? `<span class="cl-mail">${esc(c.email)}</span>` : '—'}</td><td data-l="${prod ? 'Pedidos' : 'Serviços'}">${count.get(c.id) || 0}</td><td class="right nowrap">${r ? `<b class="owed">${C.brl(r.owed)}</b>` : '—'}</td>
+        <td><div class="qacts">${c.phone ? `<button class="small btn-wa" data-act="client-wa" data-id="${c.id}" title="Abrir conversa no WhatsApp">WhatsApp</button><button class="small" data-act="client-copy" data-id="${c.id}" title="Copiar o número">Copiar número</button>` : ''}<button class="small" data-act="client-edit" data-id="${c.id}">✎ Editar</button><button class="small btn-del" data-act="client-del" data-id="${c.id}" title="Excluir cliente" aria-label="Excluir cliente">🗑</button></div></td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : '<div class="empty">Nenhum cliente cadastrado.</div>'}</div>`;
   }
   function editClient(id, after) {
     const c = id ? find('clients', id) : { id: C.uid('cli'), name: '', phone: '', area: ui.area, city: '', notes: '', createdAt: new Date().toISOString() };
-    const m = modal({ title: id ? 'Editar cliente' : `Novo cliente · ${AREA[ui.area].label}`, body: `<form class="form"><label class="wide">Nome<input data-f="name" value="${esc(c.name)}" required></label><label>WhatsApp<input data-f="phone" data-phone inputmode="tel" value="${esc(c.phone)}"></label><label>Cidade<input data-f="city" value="${esc(c.city || '')}"></label><label>CPF / CNPJ<input data-f="doc" value="${esc(c.doc || '')}"></label><label class="wide">Observações<textarea data-f="notes" rows="2">${esc(c.notes || '')}</textarea></label></form>`,
+    const m = modal({ title: id ? 'Editar cliente' : `Novo cliente · ${AREA[ui.area].label}`, body: `<form class="form"><label class="wide">Nome<input data-f="name" value="${esc(c.name)}" required></label><label>WhatsApp<input data-f="phone" data-phone inputmode="tel" value="${esc(c.phone)}"></label><label>Cidade<input data-f="city" value="${esc(c.city || '')}"></label><label>E-mail<input data-f="email" type="email" value="${esc(c.email || '')}" placeholder="cliente@email.com"></label><label>CPF / CNPJ<input data-f="doc" value="${esc(c.doc || '')}"></label><label class="wide">Observações<textarea data-f="notes" rows="2">${esc(c.notes || '')}</textarea></label></form>`,
       footer: `${id ? '<button class="danger" data-x="del">Excluir</button>' : ''}<button data-x="cancel">Cancelar</button><button class="primary" data-x="save">Salvar</button>` });
     m.q('[data-x=cancel]').onclick = m.close;
     m.q('[data-x=save]').onclick = () => {
       const name = m.q('[data-f=name]').value.trim(); if (!name) return toast('Digite o nome.');
-      Object.assign(c, { name, phone: maskPhone(m.q('[data-f=phone]').value), city: m.q('[data-f=city]').value.trim(), doc: m.q('[data-f=doc]').value.trim(), notes: m.q('[data-f=notes]').value.trim() });
+      Object.assign(c, { name, phone: maskPhone(m.q('[data-f=phone]').value), city: m.q('[data-f=city]').value.trim(), email: m.q('[data-f=email]').value.trim(), doc: m.q('[data-f=doc]').value.trim(), notes: m.q('[data-f=notes]').value.trim() });
       upsert('clients', c); m.close(); render(); toast('Cliente salvo.'); after && after(c.id);
     };
     if (id) m.q('[data-x=del]').onclick = async () => {
@@ -1168,6 +1169,13 @@
       case 'job-open': if (e.target.closest('select')) return; return openJob(id);
       case 'client-new': return editClient();
       case 'client-open': return openClient(id);
+      case 'client-edit': e.stopPropagation(); return editClient(id);
+      case 'client-wa': { e.stopPropagation(); const c = find('clients', id); if (c && c.phone) window.open(waLink(c.phone), '_blank', 'noopener'); return; }
+      case 'client-copy': { e.stopPropagation(); const c = find('clients', id); if (!c || !c.phone) return; const n = c.phone.replace(/\D/g, ''); const done = () => toast(`Número copiado: ${c.phone}`); (navigator.clipboard ? navigator.clipboard.writeText(n) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = n; document.body.append(t); t.select(); try { document.execCommand('copy'); done(); } catch (_) { toast(n); } t.remove(); }); return; }
+      case 'client-del': { e.stopPropagation(); const c = find('clients', id); if (!c) return;
+        const used = get('orders').some(o => o.clientId === id) || get('jobs').some(j => j.clientId === id) || get('payments').some(p => p.clientId === id);
+        if (used) return toast('Este cliente tem pedidos ou pagamentos. Exclua-os antes.');
+        confirmBox(`Excluir o cliente ${c.name}?`).then(ok => { if (ok) { removeById('clients', id); render(); toast('Cliente excluído.'); } }); return; }
       case 'pay-new': return openPayment({ clientId: a.dataset.client || '' });
       case 'pay-del': if (await confirmBox('Apagar este pagamento?')) { removeById('payments', id); render(); } return;
       case 'cost-new': return openCost();

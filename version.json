@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.2",
-  "notes": "Pedidos: colunas coloridas, filtro por período e botões Editar/Excluir no cartão.",
+  "version": "1.8.3",
+  "notes": "Clientes: cidade, e-mail e botões de ações.",
   "releases": [
+    {
+      "version": "1.8.3",
+      "date": "02/12/2026",
+      "changes": [
+        "Clientes: colunas Cidade e E-mail (o e-mail entra no cadastro do cliente).",
+        "Ações em cada cliente: WhatsApp (verde), Copiar número, Editar e lixeira (vermelha).",
+        "Contagem de pedidos por cliente corrigida."
+      ]
+    },
     {
       "version": "1.8.2",
       "date": "02/12/2026",
@@ -225,11 +234,11 @@
     },
     {
       "path": "app.css",
-      "size": 37022
+      "size": 37380
     },
     {
       "path": "app.js",
-      "size": 147429
+      "size": 149480
     },
     {
       "path": "auth.js",
@@ -304,5 +313,5 @@
       "size": 161628
     }
   ],
-  "bytes": 934642
+  "bytes": 937051
 }
