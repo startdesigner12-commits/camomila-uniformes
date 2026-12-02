@@ -118,7 +118,10 @@
     if (due === t) return '<span class="pill today">Hoje</span>';
     return `<span class="pill">${C.brShort(due)}</span>`;
   }
-  const waLink = (phone, text = '') => { let d = digits(phone); if (!d) return ''; if (d.length <= 11) d = '55' + d; return `https://wa.me/${d}${text ? '?text=' + encodeURIComponent(text) : ''}`; };
+  // WhatsApp: abre no aplicativo do Windows (whatsapp://) ou no WhatsApp Web (wa.me). Escolha por aparelho, em Configurações › Minha conta.
+  const waMode = () => { try { return localStorage.getItem('cm-local-wa-mode') || 'app'; } catch (_) { return 'app'; } };
+  const waLink = (phone, text = '') => { let d = digits(phone); if (!d) return ''; if (d.length <= 11) d = '55' + d; const t = text ? encodeURIComponent(text) : '';
+    return waMode() === 'app' ? `whatsapp://send?phone=${d}${t ? '&text=' + t : ''}` : `https://wa.me/${d}${t ? '?text=' + t : ''}`; };
   function maskPhone(v) { const d = digits(v).slice(0, 11); if (d.length <= 2) return d; if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`; if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`; return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; }
   document.addEventListener('input', e => { if (e.target.matches('input[data-phone]')) e.target.value = maskPhone(e.target.value); });
 
@@ -1034,6 +1037,9 @@
     if (ui.cfgTab === 'conta') {
       const sess = window.MM_SESSION || {};
       b.innerHTML = `<div class="card"><h2>Minha conta</h2><p>Usuário: <b>${esc(sess.username || '')}</b> · ${sess.role === 'admin' ? 'administrador' : 'funcionário'}</p></div>
+        <div class="card"><h2>WhatsApp</h2><p class="muted">Onde abrir as conversas quando clicar no botão do WhatsApp. Vale só para este computador.</p>
+        <div class="viewsw" role="group"><button data-act="wa-mode" data-v="app" class="${waMode() === 'app' ? 'sel' : ''}">Aplicativo do WhatsApp (Windows)</button><button data-act="wa-mode" data-v="web" class="${waMode() === 'web' ? 'sel' : ''}">WhatsApp Web (navegador)</button></div>
+        <p class="hint" style="margin-top:8px">No aplicativo, a conversa abre no WhatsApp que já está aberto, sem criar abas. Precisa do WhatsApp para Windows instalado (grátis na Microsoft Store).</p></div>
         <div class="card"><h2>E-mail para recuperar o PIN</h2><p class="muted">Se você esquecer o PIN, toque em “Esqueci o PIN” na tela de entrada e receba um link neste e-mail para criar um PIN novo.</p>
         ${sess.local ? '<div class="notice">No modo de teste não dá para recuperar por e-mail. Isso funciona depois que o app for publicado.</div>' : `<div class="form"><label class="wide">Seu e-mail<input type="email" data-recovery value="${esc(sess.recoveryEmail || '')}" placeholder="seu@email.com" autocomplete="email"></label></div><div class="actions" style="margin-top:10px"><button class="primary" data-act="recovery-save">Salvar e-mail</button></div>`}</div>`;
     } else if (ui.cfgTab === 'aparencia') {
@@ -1169,6 +1175,7 @@
       case 'job-open': if (e.target.closest('select')) return; return openJob(id);
       case 'client-new': return editClient();
       case 'client-open': return openClient(id);
+      case 'wa-mode': try { localStorage.setItem('cm-local-wa-mode', a.dataset.v); } catch (_) {} toast(a.dataset.v === 'app' ? 'WhatsApp vai abrir no aplicativo do Windows.' : 'WhatsApp vai abrir no navegador.'); return render();
       case 'client-edit': e.stopPropagation(); return editClient(id);
       case 'client-wa': { e.stopPropagation(); const c = find('clients', id); if (c && c.phone) window.open(waLink(c.phone), '_blank', 'noopener'); return; }
       case 'client-copy': { e.stopPropagation(); const c = find('clients', id); if (!c || !c.phone) return; const n = c.phone.replace(/\D/g, ''); const done = () => toast(`Número copiado: ${c.phone}`); (navigator.clipboard ? navigator.clipboard.writeText(n) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = n; document.body.append(t); t.select(); try { document.execCommand('copy'); done(); } catch (_) { toast(n); } t.remove(); }); return; }

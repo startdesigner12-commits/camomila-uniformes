@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.4",
-  "notes": "Clientes: logo do WhatsApp no botão e nova lixeira.",
+  "version": "1.8.5",
+  "notes": "WhatsApp abre no aplicativo do Windows.",
   "releases": [
+    {
+      "version": "1.8.5",
+      "date": "02/12/2026",
+      "changes": [
+        "Botões de WhatsApp abrem a conversa direto no aplicativo do WhatsApp para Windows, sem abrir abas no navegador.",
+        "Em Configurações › Minha conta dá para escolher, em cada computador, entre o aplicativo e o WhatsApp Web."
+      ]
+    },
     {
       "version": "1.8.4",
       "date": "02/12/2026",
@@ -246,7 +254,7 @@
     },
     {
       "path": "app.js",
-      "size": 150299
+      "size": 151554
     },
     {
       "path": "auth.js",
@@ -321,5 +329,5 @@
       "size": 161628
     }
   ],
-  "bytes": 937974
+  "bytes": 939229
 }
