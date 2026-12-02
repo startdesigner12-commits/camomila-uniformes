@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.7",
-  "notes": "Ordens de serviço em blocos ou lista, com botão Excluir.",
+  "version": "1.7.8",
+  "notes": "Botão Editar nas ordens de serviço.",
   "releases": [
+    {
+      "version": "1.7.8",
+      "date": "02/12/2026",
+      "changes": [
+        "Ordens de serviço: botão \"✎ Editar\" em cada OS e saiu o ícone da tesoura na lista."
+      ]
+    },
     {
       "version": "1.7.7",
       "date": "02/12/2026",
@@ -189,7 +196,7 @@
     },
     {
       "path": "app.js",
-      "size": 143511
+      "size": 143612
     },
     {
       "path": "auth.js",
@@ -264,5 +271,5 @@
       "size": 161628
     }
   ],
-  "bytes": 924833
+  "bytes": 924934
 }

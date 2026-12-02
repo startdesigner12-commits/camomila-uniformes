@@ -395,7 +395,7 @@
     if (q) list = list.filter(o => [clientName(o.clientId), o.contact, osNum(o.number), ...(o.pieces || []).map(p => `${p.model} ${p.fabric} ${p.color}`)].join(' ').toLowerCase().includes(q));
     list.sort((a, b) => (b.number || 0) - (a.number || 0));
     const chips = [['ativas', 'Em andamento', active.length], ['aberta', 'Abertas', by('aberta').length], ['producao', 'Em produção', by('producao').length], ['pronta', 'Prontas', by('pronta').length], ['entregue', 'Entregues', by('entregue').length], ['atrasadas', 'Atrasadas', late.length], ['todas', 'Todas', all.length]];
-    const acts = o => `<button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button><button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button><button class="small danger" data-act="os-del" data-id="${o.id}">Excluir</button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}`;
+    const acts = o => `<button class="small" data-act="os-open" data-id="${o.id}">✎ Editar</button><button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button><button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button><button class="small danger" data-act="os-del" data-id="${o.id}">Excluir</button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}`;
     const card = o => {
       const st = OS_STATUS[o.status] || OS_STATUS.aberta, img = (o.pieces || []).find(p => p.img), pcs = osPieces(o);
       const lines = (o.pieces || []).map(p => `<li><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.fabric ? ` <span class="muted">· ${esc(p.fabric)}</span>` : ''}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</li>`).join('');
@@ -410,7 +410,7 @@
     const statusSel = o => { const st = OS_STATUS[o.status] || OS_STATUS.aberta; return `<select class="os-st ${st.cls}" data-os-status="${o.id}" aria-label="Situação">${Object.entries(OS_STATUS).map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`; };
     const row = o => { const img = (o.pieces || []).find(p => p.img);
       return `<tr class="click ${osLate(o) ? 'late' : ''}" data-act="os-edit" data-id="${o.id}"><td><b>${osNum(o.number)}</b></td>
-        <td><div class="os-li-c">${img ? `<span class="os-thumb" style="background-image:url('${img.img}')"></span>` : '<span class="os-thumb empty">✂</span>'}<div><b>${esc(clientName(o.clientId))}</b>${o.contact ? `<small class="muted" style="display:block">${esc(o.contact)}</small>` : ''}</div></div></td>
+        <td><div class="os-li-c">${img ? `<span class="os-thumb" style="background-image:url('${img.img}')"></span>` : ''}<div><b>${esc(clientName(o.clientId))}</b>${o.contact ? `<small class="muted" style="display:block">${esc(o.contact)}</small>` : ''}</div></div></td>
         <td data-l="Peças">${(o.pieces || []).map(p => `<div><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</div>`).join('') || '<span class="muted">—</span>'}</td>
         <td data-l="Total" class="nowrap"><b>${osPieces(o)}</b> pç</td><td data-l="Entrega" class="${osLate(o) ? 'late-txt' : ''}">${o.due ? C.br(o.due) : '—'}</td><td>${statusSel(o)}</td>
         <td><div class="qacts">${acts(o)}</div></td></tr>`; };
@@ -1109,6 +1109,7 @@
       case 'quote-filter': ui.quoteFilter = a.dataset.f; return render();
       case 'os-new': return openOS();
       case 'os-edit': if (e.target.closest('select')) return; return openOS(id);
+      case 'os-open': e.stopPropagation(); return openOS(id);
       case 'os-filter': ui.osFilter = a.dataset.f; return render();
       case 'os-pdf': e.stopPropagation(); return osPdf(id);
       case 'os-view': try { localStorage.setItem('cm-local-os-view', a.dataset.v); } catch (_) {} return render();
