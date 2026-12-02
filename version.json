@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.3",
-  "notes": "OS para os setores (Corte, Mesa, Estampa, Costura) em 2 folhas A4; OS a partir do orçamento; PIN sempre pedido.",
+  "version": "1.7.4",
+  "notes": "Orçamento com botões \"Aprovar orçamento\" e \"Ordem de serviço\".",
   "releases": [
+    {
+      "version": "1.7.4",
+      "date": "02/12/2026",
+      "changes": [
+        "Botão \"✓ Aprovar orçamento\" sempre visível no orçamento: aprovou, o pedido vai sozinho para a aba Pedidos.",
+        "Botão \"Ordem de serviço\" no orçamento: cria a OS e já abre as 2 folhas A4 dos setores (Corte, Mesa, Estampa, Costura). Para mudar algo, use \"Editar OS\"."
+      ]
+    },
     {
       "version": "1.7.3",
       "date": "02/12/2026",

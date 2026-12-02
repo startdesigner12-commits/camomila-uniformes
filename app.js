@@ -502,7 +502,7 @@
   function osPdf(id) {
     const o = find('os', id); if (!o) return;
     const ctx = { client: find('clients', o.clientId), company: get('company') };
-    window.CamomilaPDF.osSectors(o, ctx, { sectors: D.osSectors, full: () => window.CamomilaPDF.os(o, ctx) });
+    window.CamomilaPDF.osSectors(o, ctx, { sectors: D.osSectors, full: () => window.CamomilaPDF.os(o, ctx), edit: () => openOS(o.id) });
   }
   function osToOrder(id) {
     const o = find('os', id); if (!o) return;
@@ -584,7 +584,7 @@
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
         <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${models.map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
-      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${existing && existing.status !== 'aprovado' ? '<button data-x="approve">Aprovar → pedido</button>' : ''}<button data-x="to-os">${qd.osId && find('os', qd.osId) ? 'Ver ordem de serviço' : 'Gerar ordem de serviço'}</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
+      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
     bindClientField(m); bindItems(m);
     const save = () => {
       try {
@@ -595,7 +595,7 @@
     };
     m.q('[data-x=save]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); toast('Orçamento salvo.'); } };
     m.q('[data-x=pdf]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quotePdf(qd.id); } };
-    if (m.q('[data-x=approve]')) m.q('[data-x=approve]').onclick = () => { if (save()) { m.clearDraft(); m.close(); approveQuote(qd.id); } };
+    m.q('[data-x=approve]').onclick = () => { if (save()) { m.clearDraft(); m.close(); approveQuote(qd.id); } };
     m.q('[data-x=to-os]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quoteToOS(qd.id); } };
     if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Excluir este orçamento?')) { m.clearDraft(); removeById('quotes', qd.id); m.close(); render(); } };
   }
@@ -613,16 +613,21 @@
     if (q.img && pieces[0]) pieces[0].img = q.img;
     return { clientId: q.clientId, contact: q.contact || '', pieces: pieces.length ? pieces : [{}], notes: [q.title, q.notes].filter(Boolean).join(' · '), quoteId: q.id };
   }
-  async function quoteToOS(id) {
+  // Botão "Ordem de serviço" do orçamento: cria (ou atualiza) a OS sozinho e já abre as folhas dos setores.
+  // Para mudar algo, é só usar "Editar OS" na tela de impressão (ou abrir pela aba Ordens de serviço).
+  function quoteToOS(id) {
     const q = find('quotes', id); if (!q) return;
-    const old = q.osId && find('os', q.osId);
-    if (!old) return openOS(null, quoteOSData(q));
-    if (await confirmBox(`Este orçamento já tem a OS ${osNum(old.number)}. Quer atualizar a OS com os dados atuais do orçamento? Em "Cancelar", a OS abre como está.`, 'Atualizar')) {
-      const d = quoteOSData(q);
+    const s = get('settings'), d = quoteOSData(q), old = q.osId && find('os', q.osId);
+    let o;
+    if (old) {
       d.pieces.forEach(p => { const was = (old.pieces || []).find(x => (x.model || '').toLowerCase() === (p.model || '').toLowerCase() && (x.color || '').toLowerCase() === (p.color || '').toLowerCase()); if (was) { p.fabric = p.fabric || was.fabric || ''; p.details = was.details || ''; p.img = p.img || was.img || ''; } });
-      return openOS(old.id, d);
+      o = { ...old, ...d, notes: old.notes || d.notes, updatedAt: new Date().toISOString() };
+    } else {
+      o = { id: C.uid('os'), number: C.nextNumber(get('os')), date: today(), due: C.defaultDue(today(), s.dueDays, s.holidays), status: 'aberta', phone: '', showPrices: false, createdAt: new Date().toISOString(), ...d };
     }
-    openOS(old.id);
+    upsert('os', o); q.osId = o.id; upsert('quotes', q); render();
+    toast(old ? `OS ${osNum(o.number)} atualizada com o orçamento.` : `OS ${osNum(o.number)} criada.`);
+    osPdf(o.id);
   }
   function quotePdf(id) { const q = find('quotes', id); if (q) window.CamomilaPDF.quote(q, { client: find('clients', q.clientId), company: get('company'), settings: get('settings') }); }
   function approveQuote(id) {

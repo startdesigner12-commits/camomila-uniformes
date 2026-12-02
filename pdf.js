@@ -371,7 +371,7 @@
     .dense td{padding:1mm 2.5mm;font-size:11.5px}.dense .t{font-size:12.5px}.dense2 td{padding:.5mm 2mm;font-size:10px}.dense2 td small{display:inline;margin-left:4px}.dense2 .t{font-size:11px}`;
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS ${num} setores</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap"><style>${css}</style></head><body>
       ${pages.map(pair => `<div class="pg">${pair.map(block).join('')}</div>`).join('')}</body></html>`;
-    preview(`OS ${num} - setores - ${client.name || 'cliente'}`, html, opts.full ? [{ label: 'Ficha completa', onClick: opts.full }] : []);
+    preview(`OS ${num} - setores - ${client.name || 'cliente'}`, html, [opts.edit && { label: 'Editar OS', onClick: opts.edit }, opts.full && { label: 'Ficha completa', onClick: opts.full }].filter(Boolean));
   }
 
   function bars(rows, money = true) {
