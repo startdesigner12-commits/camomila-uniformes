@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.5",
-  "notes": "WhatsApp abre no aplicativo do Windows.",
+  "version": "1.8.6",
+  "notes": "Preparação para o app de Android.",
   "releases": [
+    {
+      "version": "1.8.6",
+      "date": "02/12/2026",
+      "changes": [
+        "No app de Android: enviar a imagem do orçamento direto para o WhatsApp, salvar PDF/imagem no celular e imprimir."
+      ]
+    },
     {
       "version": "1.8.5",
       "date": "02/12/2026",
@@ -278,7 +285,7 @@
     },
     {
       "path": "index.html",
-      "size": 7720
+      "size": 7746
     },
     {
       "path": "manifest.webmanifest",
@@ -286,7 +293,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 53554
+      "size": 54312
     },
     {
       "path": "push.js",
@@ -329,5 +336,5 @@
       "size": 161628
     }
   ],
-  "bytes": 939229
+  "bytes": 940013
 }

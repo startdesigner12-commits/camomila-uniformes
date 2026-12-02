@@ -6,6 +6,9 @@
   const C = window.CamomilaCore, app = window.APP_CONFIG || {};
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const abs = p => new URL(p, location.href).href;
+  // No app de Android (celular da loja) salvar, compartilhar e imprimir passam pela ponte do aplicativo.
+  const AND = window.CamomilaAndroid || null;
+  const blobB64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
   const accent = () => (app.colors && (app.colors.printAccent || app.colors.accent)) || '#4e8a10';
 
   function baseCss(page = 'A4') {
@@ -36,6 +39,7 @@
     host.querySelectorAll('[data-extra]').forEach(b => { b.onclick = () => { close(); extra[Number(b.dataset.extra)].onClick(); }; });
     host.querySelector('[data-a=pdf]').onclick = () => {
       const w = frame.contentWindow; const old = document.title; document.title = title;
+      if (AND) { AND.printHtml(html, title); return; }
       try { w.focus(); w.print(); } catch (_) { const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })); window.open(url, '_blank'); }
       setTimeout(() => { document.title = old; }, 1500);
     };
@@ -90,7 +94,7 @@
   async function savePdf(doc, selector, fileName) {
     fileName = fileName.replace(/[\\/:*?"<>|]+/g, '-');
     let handle = null;
-    if (window.showSaveFilePicker) { // abre a janela "Salvar como" do Windows: escolhe Área de Trabalho, Downloads…
+    if (window.showSaveFilePicker && !AND) { // abre a janela "Salvar como" do Windows: escolhe Área de Trabalho, Downloads…
       handle = await window.showSaveFilePicker({ suggestedName: fileName, startIn: 'desktop', types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
     }
     const css = [...doc.querySelectorAll('style')].map(s => s.textContent).join('\n');
@@ -98,6 +102,7 @@
     for (const pg of pages) imgs.push(await pageToJpeg(pg, css, 2.5));
     const blob = buildPdf(imgs);
     if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); alertToast('✓ PDF salvo.'); return; }
+    if (AND) { AND.saveFile(fileName, 'application/pdf', await blobB64(blob), true); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
@@ -302,7 +307,7 @@
     const client = ctx.client || {}, num = String(q.number || 0).padStart(3, '0');
     const name = `Orcamento ${num} - ${(client.name || 'cliente').replace(/[\\/:*?"<>|]/g, '')}`;
     const host = document.createElement('div'); host.className = 'preview qcard';
-    host.innerHTML = `<header><b>Orçamento ${num} · ${esc(client.name || '')}</b><span class="actions"><button type="button" data-a="back">Voltar</button><button type="button" data-a="copy">📋 Copiar imagem</button><button type="button" data-a="png">⬇ Salvar imagem</button><button type="button" data-a="pdf">📄 Salvar como PDF</button><button type="button" class="primary" data-a="print">🖨 Imprimir</button></span></header><div class="qcard-body"><div class="muted">Montando…</div></div>`;
+    host.innerHTML = `<header><b>Orçamento ${num} · ${esc(client.name || '')}</b><span class="actions"><button type="button" data-a="back">Voltar</button><button type="button" data-a="copy">${AND ? '📤 Enviar (WhatsApp)' : '📋 Copiar imagem'}</button><button type="button" data-a="png">⬇ Salvar imagem</button><button type="button" data-a="pdf">📄 Salvar como PDF</button><button type="button" class="primary" data-a="print">🖨 Imprimir</button></span></header><div class="qcard-body"><div class="muted">Montando…</div></div>`;
     document.body.append(host);
     const close = () => { host.remove(); document.removeEventListener('keydown', onKey); };
     const onKey = e => { if (e.key === 'Escape') close(); };
@@ -314,16 +319,19 @@
     const toastMsg = t => { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.append(el); setTimeout(() => el.remove(), 3200); };
     const blob = () => new Promise(r => cv.toBlob(r, 'image/png'));
     host.querySelector('[data-a=copy]').onclick = async () => {
+      if (AND) { AND.shareFile(name + '.png', 'image/png', await blobB64(await blob())); return; }
       try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob() })]); toastMsg('Imagem copiada! Agora é só colar no WhatsApp (Ctrl+V).'); }
       catch (_) { toastMsg('Não deu para copiar aqui. Use “Salvar imagem”.'); }
     };
     host.querySelector('[data-a=png]').onclick = async () => {
+      if (AND) { AND.saveFile(name + '.png', 'image/png', await blobB64(await blob()), false); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = name + '.png'; document.body.append(a); a.click(); a.remove();
       toastMsg('Imagem salva na pasta Downloads.');
     };
     const printIt = hint => {
       const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(name)}</title><style>@page{size:A4;margin:10mm}html,body{margin:0}img{width:100%;display:block}</style></head><body><img src="${url}"></body></html>`;
       const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.append(f);
+      if (AND) { AND.printHtml(html, name); return; }
       f.srcdoc = html; f.onload = () => { const old = document.title; document.title = name; try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) {} setTimeout(() => { document.title = old; f.remove(); }, 2000); };
       if (hint) toastMsg('Na janela que abrir, escolha “Salvar como PDF” em Destino.');
     };
