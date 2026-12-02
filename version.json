@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.1",
-  "notes": "Aviso de atualização aparece sozinho no canto da tela.",
+  "version": "1.8.2",
+  "notes": "Pedidos: colunas coloridas, filtro por período e botões Editar/Excluir no cartão.",
   "releases": [
+    {
+      "version": "1.8.2",
+      "date": "02/12/2026",
+      "changes": [
+        "Quadro de produção: a coluna inteira tem a borda da cor da etapa (vermelho, azul, amarelo, verde).",
+        "Pedidos: filtro Hoje, Esta semana, Este mês, Este ano, Todos e \"Meses anteriores\" para ver meses passados.",
+        "Cartão do pedido com botões Editar e Excluir."
+      ]
+    },
     {
       "version": "1.8.1",
       "date": "02/12/2026",
@@ -216,11 +225,11 @@
     },
     {
       "path": "app.css",
-      "size": 36675
+      "size": 37022
     },
     {
       "path": "app.js",
-      "size": 144710
+      "size": 147429
     },
     {
       "path": "auth.js",
@@ -268,7 +277,7 @@
     },
     {
       "path": "updates.js",
-      "size": 13606
+      "size": 13692
     },
     {
       "path": "assets/icon-180.png",
@@ -295,5 +304,5 @@
       "size": 161628
     }
   ],
-  "bytes": 931490
+  "bytes": 934642
 }

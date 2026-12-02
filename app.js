@@ -312,11 +312,31 @@
     const tabs = [['quadro', 'Quadro de produção'], ['pedidos', 'Pedidos']];
     if (!tabs.some(t => t[0] === ui.prodTab)) ui.prodTab = 'quadro';
     el.innerHTML = `<div class="heading"><div><h1>Pedidos</h1><div class="muted">Pedido → produção → entrega. Os orçamentos ficam na aba Orçamentos.</div></div><div class="actions"><button class="primary" data-act="order-new">＋ Pedido</button></div></div>
-      <div class="tabs">${tabs.map(([k, l]) => `<button data-act="prod-tab" data-tab="${k}" class="${ui.prodTab === k ? 'sel' : ''}">${l}</button>`).join('')}</div><div data-body></div>`;
+      <div class="tabs">${tabs.map(([k, l]) => `<button data-act="prod-tab" data-tab="${k}" class="${ui.prodTab === k ? 'sel' : ''}">${l}</button>`).join('')}</div>${periodBar()}<div data-body></div>`;
     const body = el.querySelector('[data-body]');
     if (ui.prodTab === 'quadro') renderBoard(body); else renderOrders(body);
   }
 
+  // Filtro de período dos pedidos (pela data do pedido): hoje, semana, mês, ano, um mês anterior ou todos.
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function inPeriod(o) {
+    const p = ui.ordPeriod || 'todos', d = o.date || '', t = today();
+    if (p === 'todos') return true;
+    if (p === 'hoje') return d === t;
+    if (p === 'semana') { const wd = (new Date(t + 'T12:00').getDay() + 6) % 7, ini = C.shift(t, -wd), fim = C.shift(ini, 6); return d >= ini && d <= fim; }
+    if (p === 'mes') return d.slice(0, 7) === t.slice(0, 7);
+    if (p === 'ano') return d.slice(0, 4) === t.slice(0, 4);
+    if (p.startsWith('m:')) return d.slice(0, 7) === p.slice(2);
+    return true;
+  }
+  function periodBar() {
+    const p = ui.ordPeriod || 'todos', t = today(), orders = get('orders');
+    const n = k => { const old = ui.ordPeriod; ui.ordPeriod = k; const c = orders.filter(inPeriod).length; ui.ordPeriod = old; return c; };
+    const months = [...new Set(orders.map(o => (o.date || '').slice(0, 7)).filter(m => m && m !== t.slice(0, 7)))].sort().reverse();
+    const chips = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['mes', 'Este mês'], ['ano', 'Este ano'], ['todos', 'Todos']];
+    return `<div class="os-bar period-bar"><div class="qchips">${chips.map(([k, l]) => `<button data-act="ord-period" data-p="${k}" class="${p === k ? 'sel' : ''}">${l} <span>${n(k)}</span></button>`).join('')}</div>
+      <label class="period-old">Meses anteriores <select data-change="ord-month"><option value="">Escolher…</option>${months.map(m => `<option value="m:${m}" ${p === 'm:' + m ? 'selected' : ''}>${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)} (${orders.filter(o => (o.date || '').startsWith(m)).length})</option>`).join('')}</select></label></div>`;
+  }
   // Cor da borda do cartão de acordo com a etapa: Iniciado vermelho, Em andamento azul, Concluído amarelo, Entregue verde.
   function stageColor(s, i) {
     const n = (s.name || '').toLowerCase();
@@ -333,10 +353,10 @@
     const recentDone = o => !C.orderDone(o) || (o.deliveredAt && C.daysBetween(o.deliveredAt, t) <= 15);
     el.innerHTML = `<div class="notice" style="margin-bottom:12px"><b>${inProd} peças</b> em produção agora. Arraste o cartão para mudar de etapa (no celular, use a caixinha do cartão).</div>
       <div class="board">${stages.map((s, i) => {
-        const list = orders.filter(o => stageOf(o) === s.id && recentDone(o)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+        const list = orders.filter(o => stageOf(o) === s.id && (ui.ordPeriod && ui.ordPeriod !== 'todos' ? inPeriod(o) : recentDone(o))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
         const pcs = list.reduce((a, o) => a + C.piecesOf(o.items), 0);
         const bc = stageColor(s, i);
-        return `<div class="col" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
+        return `<div class="col" style="border:2px solid ${bc}" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div><div class="kacts"><button class="small" data-act="order-open" data-id="${o.id}">✎ Editar</button><button class="small danger" data-act="order-del" data-id="${o.id}">Excluir</button></div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
       }).join('')}</div>`;
     el.querySelectorAll('.kcard').forEach(card => {
       card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.order); card.classList.add('dragging'); });
@@ -361,7 +381,7 @@
   function renderOrders(el) {
     const q = (ui.search.orders || '').toLowerCase(), f = ui.search.ordersFilter || 'abertos';
     const s = state(), stages = new Map(s.stages.map(x => [x.id, x.name])), pays = s.payments;
-    let list = s.orders.filter(o => f === 'todos' || (f === 'abertos' ? !C.orderDone(o) : C.orderDone(o)));
+    let list = s.orders.filter(o => inPeriod(o) && (f === 'todos' || (f === 'abertos' ? !C.orderDone(o) : C.orderDone(o))));
     if (q) list = list.filter(o => (clientName(o.clientId) + ' ' + o.number + ' ' + (o.items || []).map(i => i.product).join(' ')).toLowerCase().includes(q));
     list.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
     el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Buscar cliente, número ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select></div>
@@ -1114,6 +1134,8 @@
       case 'logout': return window.mmLogout();
       case 'more': return openMore();
       case 'prod-tab': ui.prodTab = a.dataset.tab; return render();
+      case 'ord-period': ui.ordPeriod = a.dataset.p; return render();
+      case 'order-del': { e.stopPropagation(); const o = find('orders', id); if (!o) return; confirmBox(`Excluir o pedido #${o.number} de ${clientName(o.clientId)} e os pagamentos dele?`).then(ok => { if (!ok) return; removeById('orders', id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === id))); render(); toast('Pedido excluído.'); }); return; }
       case 'fin-tab': ui.finTab = a.dataset.tab; return ui.page === 'financeiro' ? render() : go('financeiro');
       case 'cfg-tab': ui.cfgTab = a.dataset.tab; return ui.page === 'config' ? render() : go('config');
       case 'month': { const ym = ui.month || monthOf(today()); ui.month = (Number(a.dataset.d) > 0 ? C.shift(ym + '-28', 5) : C.shift(ym + '-01', -1)).slice(0, 7); return render(); }
@@ -1195,6 +1217,7 @@
     const t = e.target, ch = t.dataset.change;
     if (t.dataset.search) { ui.search[t.dataset.search] = t.value; return render(); }
     if (ch === 'order-stage') return setOrderStage(t.dataset.id, t.value);
+    if (ch === 'ord-month') { ui.ordPeriod = t.value || 'todos'; return render(); }
     if (ch === 'job-status') { const j = find('jobs', t.dataset.id); if (j) { setJobStatus(j, t.value); upsert('jobs', j); render(); toast(`Situação: ${jobStatusLabel(t.value)}`); } return; }
     if (ch === 'rem-done') { const r = find('reminders', t.dataset.id); if (r) { r.done = t.checked; upsert('reminders', r); render(); } return; }
     if (ch === 'backup-restore') {

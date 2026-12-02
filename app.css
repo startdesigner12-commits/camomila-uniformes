@@ -221,3 +221,5 @@ button.btn-ok{background:#4e8a10;color:#fff;border-color:#4e8a10;font-weight:700
 .viewsw{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}.viewsw button{border:0;border-radius:0;background:transparent;padding:8px 14px;font-weight:600}.viewsw button.sel{background:var(--accent);color:#2b2724}
 .os-li-c{display:flex;align-items:center;gap:10px}.os-thumb{width:40px;height:40px;flex:none;border-radius:8px;background:var(--panel2) center/cover;display:grid;place-items:center;color:var(--muted)}
 .os-table tr.late td:first-child{box-shadow:inset 3px 0 0 var(--bad)}.os-table .os-st{min-width:130px}
+.period-bar{margin:10px 0 12px}.period-old{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);white-space:nowrap}.period-old select{width:auto;min-width:170px}
+.kacts{display:flex;gap:6px;margin-top:8px}.kacts button{padding:4px 10px;font-size:12px}.period-old{display:flex!important;flex-direction:row!important;margin:0}
