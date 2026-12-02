@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.8",
-  "notes": "Botão Editar nas ordens de serviço.",
+  "version": "1.7.9",
+  "notes": "Botão Ordem de serviço dentro do pedido.",
   "releases": [
+    {
+      "version": "1.7.9",
+      "date": "02/12/2026",
+      "changes": [
+        "Dentro do pedido: botão \"▤ Ordem de serviço\" que salva o pedido, cria (ou atualiza) a OS e já abre as 2 folhas A4 dos setores."
+      ]
+    },
     {
       "version": "1.7.8",
       "date": "02/12/2026",
@@ -196,7 +203,7 @@
     },
     {
       "path": "app.js",
-      "size": 143612
+      "size": 144710
     },
     {
       "path": "auth.js",
@@ -271,5 +278,5 @@
       "size": 161628
     }
   ],
-  "bytes": 924934
+  "bytes": 926032
 }

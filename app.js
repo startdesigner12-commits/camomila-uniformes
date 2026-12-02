@@ -635,19 +635,36 @@
   }
   // Botão "Ordem de serviço" do orçamento: cria (ou atualiza) a OS sozinho e já abre as folhas dos setores.
   // Para mudar algo, é só usar "Editar OS" na tela de impressão (ou abrir pela aba Ordens de serviço).
-  function quoteToOS(id) {
-    const q = find('quotes', id); if (!q) return;
-    const s = get('settings'), d = quoteOSData(q), old = q.osId && find('os', q.osId);
+  // Cria (ou atualiza) a OS a partir dos dados (de um orçamento ou de um pedido) e já abre as folhas dos setores.
+  function makeOS(d, old, link) {
+    const s = get('settings');
     let o;
     if (old) {
       d.pieces.forEach(p => { const was = (old.pieces || []).find(x => (x.model || '').toLowerCase() === (p.model || '').toLowerCase() && (x.color || '').toLowerCase() === (p.color || '').toLowerCase()); if (was) { p.fabric = p.fabric || was.fabric || ''; p.details = was.details || ''; p.img = p.img || was.img || ''; } });
-      o = { ...old, ...d, notes: old.notes || d.notes, updatedAt: new Date().toISOString() };
+      o = { ...old, ...d, contact: d.contact || old.contact || '', quoteId: d.quoteId || old.quoteId, notes: old.notes || d.notes, updatedAt: new Date().toISOString() };
     } else {
       o = { id: C.uid('os'), number: C.nextNumber(get('os')), date: today(), due: C.defaultDue(today(), s.dueDays, s.holidays), status: 'aberta', phone: '', showPrices: false, createdAt: new Date().toISOString(), ...d };
     }
-    upsert('os', o); q.osId = o.id; upsert('quotes', q); render();
-    toast(old ? `OS ${osNum(o.number)} atualizada com o orçamento.` : `OS ${osNum(o.number)} criada.`);
+    Object.assign(o, link || {});
+    upsert('os', o); render();
+    toast(old ? `OS ${osNum(o.number)} atualizada.` : `OS ${osNum(o.number)} criada.`);
     osPdf(o.id);
+    return o;
+  }
+  function quoteToOS(id) {
+    const q = find('quotes', id); if (!q) return;
+    const o = makeOS(quoteOSData(q), q.osId && find('os', q.osId));
+    q.osId = o.id; upsert('quotes', q);
+  }
+  function orderToOS(id) {
+    const ord = find('orders', id); if (!ord) return;
+    const q = ord.quoteId && find('quotes', ord.quoteId);
+    const old = (ord.osId && find('os', ord.osId)) || (q && q.osId && find('os', q.osId)) || get('os').find(x => x.orderId === ord.id);
+    const d = quoteOSData({ ...ord, contact: (q && q.contact) || '', img: (q && q.img) || '', title: '', notes: '', id: q ? q.id : undefined });
+    if (!q) delete d.quoteId;
+    const o = makeOS(d, old, { orderId: ord.id });
+    ord.osId = o.id; upsert('orders', ord);
+    if (q && q.osId !== o.id) { q.osId = o.id; upsert('quotes', q); }
   }
   function quotePdf(id) { const q = find('quotes', id); if (q) window.CamomilaPDF.quote(q, { client: find('clients', q.clientId), company: get('company'), settings: get('settings') }); }
   function approveQuote(id) {
@@ -672,7 +689,7 @@
       body: `<form class="form" data-form>${clientField(o.clientId, 'producao')}<label>Data do pedido<input type="date" data-f="date" value="${o.date}" required></label><label>Prazo de entrega <span class="hint">(${s.dueDays} dias úteis; pode mudar)</span><input type="date" data-f="due" value="${o.due || ''}"></label>
         <label class="wide">Etapa<select data-f="stage">${stages.map(x => `<option value="${x.id}" ${x.id === o.stageId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
         <h3>Itens</h3>${itemsEditor(o.items)}<label class="wide">Observações<textarea data-f="notes" rows="2">${esc(o.notes)}</textarea></label>${payBox}</form>`,
-      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}<button data-x="cancel">Cancelar</button><button class="primary" data-x="save">Salvar pedido</button>` });
+      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}<button data-x="cancel">Cancelar</button><button data-x="to-os">▤ Ordem de serviço</button><button class="primary" data-x="save">Salvar pedido</button>` });
     bindClientField(m); bindItems(m);
     let dueManual = !!o.dueManual;
     m.q('[data-f=due]').addEventListener('input', () => { dueManual = true; });
@@ -689,6 +706,7 @@
       }
     };
     m.q('[data-x=save]').onclick = () => { try { doSave(); m.clearDraft(); m.close(); render(); toast('Pedido salvo.'); } catch (e) { toast(e.message); } };
+    m.q('[data-x=to-os]').onclick = () => { try { doSave(); } catch (e) { return toast(e.message); } m.clearDraft(); m.close(); orderToOS(o.id); };
     m.q('[data-x=cancel]').onclick = m.close;
     if (existing) {
       m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Excluir este pedido e os pagamentos dele?')) { m.clearDraft(); removeById('orders', o.id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === o.id))); m.close(); render(); } };
