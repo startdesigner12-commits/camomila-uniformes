@@ -1,0 +1,214 @@
+{
+  "app": "CAMOMILA-UNIFORMES",
+  "version": "1.7.1",
+  "notes": "Orçamento no estilo da planilha da Camomila.",
+  "releases": [
+    {
+      "version": "1.7.1",
+      "date": "02/12/2026",
+      "changes": [
+        "Imagem do orçamento no estilo da planilha da Camomila: marca no topo com Criado em, Válido até e Orçamento nº ao lado; linhas de Cliente e Contato; tabela QTDE · MODELO · COR · TAMANHO · R$ · TOTAL com as linhas marcadas; total de peças e valor total em destaque.",
+        "Foto da arte pequena, ao lado da marca (opcional).",
+        "Tamanho com sugestões (PP ao XGG e infantis) ao digitar."
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "01/12/2026",
+      "changes": [
+        "Atualização automática: o app procura versão nova na internet, baixa sozinho e se atualiza sem precisar de instalador novo.",
+        "Rascunho automático em pedidos, orçamentos e ordens de serviço: se fechar sem salvar, ao abrir de novo volta tudo (com opção de descartar).",
+        "Orçamento novo, como a planilha da Camomila: contato, título opcional, QTDE · MODELO · COR · TAMANHO · VALOR · TOTAL (calculado sozinho) e foto da arte opcional.",
+        "O orçamento vira uma imagem compacta e bonita para mandar no WhatsApp: Copiar imagem, Salvar imagem, Salvar como PDF e Imprimir.",
+        "Prazo de entrega e forma de pagamento entram sozinhos no orçamento (ajuste em Configurações › Produção)."
+      ]
+    },
+    {
+      "version": "1.6.2",
+      "date": "01/12/2026",
+      "changes": [
+        "Configurações sem botão Salvar: etapas do quadro, produtos, categorias de custo, prazos, avisos e dados da empresa salvam sozinhos enquanto você edita.",
+        "Aviso “✓ Salvo” no canto da tela a cada mudança.",
+        "Enter no campo “Novo item” já adiciona."
+      ]
+    },
+    {
+      "version": "1.6.1",
+      "date": "01/12/2026",
+      "changes": [
+        "Retirada a área de Terceirização: o app fica só com a Produção.",
+        "Sem o botão de troca de área, sem a aba Terceirização nas Configurações e sem a cor de Terceirização na Aparência.",
+        "Títulos das páginas mais limpos (só o nome da página)."
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "01/12/2026",
+      "changes": [
+        "Saiu do modo de teste: o app agora guarda os dados no banco da Camomila e sincroniza entre os aparelhos.",
+        "O que a Camomila cadastrar ou mudar aparece no outro PC na hora (e, no futuro, no celular).",
+        "Usuários de verdade: o primeiro acesso vira administrador; os outros são liberados em Configurações › Usuários.",
+        "Continua funcionando sem internet; sincroniza quando a conexão volta."
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "01/12/2026",
+      "changes": [
+        "Nova aba Ordens de serviço, no lugar da planilha: cliente, contato, WhatsApp, data de criação e entrega.",
+        "Cada peça tem modelo, tipo de tecido, cor, grade de tamanhos (adulto, infantil e outros) e a imagem da arte.",
+        "Botão Copiar peça: mesmo modelo em outra cor ou outro modelo com a mesma arte, sem digitar tudo de novo.",
+        "Total de peças e quantidade por tamanho calculados na hora.",
+        "Ficha para imprimir em PDF, branca com amarelo, verde e cinza: tabela QTDE, MODELO, TECIDO, COR, TAM com a arte ao lado.",
+        "Situação de cada OS (Aberta, Em produção, Pronta, Entregue), troca direto no cartão.",
+        "Gerar pedido a partir da OS, mandar pelo WhatsApp para o cliente conferir e Duplicar."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "25/11/2026",
+      "changes": [
+        "Orçamentos agora têm aba própria no menu, separada de Pedidos e quadro.",
+        "Resumo no topo: valor em aberto, aprovados, vencidos e taxa de aprovação do mês.",
+        "Filtros: Todos, Em aberto, Vencidos, Aprovados e Recusados, e busca por cliente, número, título ou produto.",
+        "Botões em cada orçamento: PDF, mandar pelo WhatsApp, Duplicar, marcar Recusado/Reabrir e Aprovar → pedido.",
+        "No celular, Orçamentos aparece direto na barra de baixo."
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "25/11/2026",
+      "changes": [
+        "Instalador para Windows: atalho Camomila Uniformes na Área de Trabalho e no Menu Iniciar, com o ícone da flor.",
+        "O app abre em janela própria, em tela cheia.",
+        "Botão de tela cheia no topo (ou F11).",
+        "Depois de aberto uma vez, funciona sem internet.",
+        "Pronto para instalar pelo navegador e no celular quando estiver publicado na internet."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "25/11/2026",
+      "changes": [
+        "Orçamento detalhado: cada item pode ter uma imagem (foto do modelo ou arte) e os detalhes da peça.",
+        "Novos campos: título da capa, prazo de entrega e forma de pagamento.",
+        "PDF novo no estilo da START, em fundo branco com amarelo, cinza e verde: capa, uma página para os itens e resumo.",
+        "Preço em destaque: quantidade, valor unitário e subtotal grandes em cada item, e total em faixa verde na capa e no resumo.",
+        "Resumo com prazo, pagamento, validade, observações e espaço para a aprovação do cliente."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "23/11/2026",
+      "changes": [
+        "Nova aba Configurações › Aparência: 6 temas prontos (Camomila noite, Camomila dia, Linho, Campo verde, Lavanda, Branco limpo).",
+        "Dá para trocar todas as cores: fundo, cartões, botões, linhas, textos e a cor de cada área.",
+        "Fundo liso, em degradê, com flores de camomila ou com uma foto sua (com ajuste para suavizar).",
+        "Cantos, tamanho do texto, tipo de letra e versão da logo no menu.",
+        "Prévia na hora; só muda de verdade ao tocar em Salvar, e vale para toda a equipe.",
+        "Esqueci o PIN: o link do e-mail abre uma página do app para confirmar o nome de usuário e criar o PIN novo.",
+        "Depois de salvar, o app já entra e guarda o PIN novo no aparelho (até sem internet); os aparelhos com o PIN antigo são desconectados.",
+        "E-mail de recuperação com a identidade da Camomila."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "23/11/2026",
+      "changes": [
+        "Produção própria e Terceirização separadas, cada uma com Início, Clientes, Custos, Financeiro, Relatórios e Agenda.",
+        "Identidade visual da Camomila: logo oficial, grafite, amarelo camomila (Produção própria) e verde folha (Terceirização).",
+        "Tela de entrada nova, clara, com a logo original da Camomila.",
+        "Acesso próprio: usuários, PIN e dados da Camomila ficam num espaço só dela.",
+        "Ícone do app com a flor da camomila.",
+        "Orçamentos, relatórios e etiquetas em PDF com a logo e o verde da marca."
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "app-config.js",
+      "size": 3068
+    },
+    {
+      "path": "app.css",
+      "size": 33848
+    },
+    {
+      "path": "app.js",
+      "size": 137593
+    },
+    {
+      "path": "auth.js",
+      "size": 15847
+    },
+    {
+      "path": "cloud-sync.js",
+      "size": 11015
+    },
+    {
+      "path": "config.js",
+      "size": 669
+    },
+    {
+      "path": "core.js",
+      "size": 17677
+    },
+    {
+      "path": "email-recuperar-pin.html",
+      "size": 2616
+    },
+    {
+      "path": "index.html",
+      "size": 6983
+    },
+    {
+      "path": "manifest.webmanifest",
+      "size": 580
+    },
+    {
+      "path": "pdf.js",
+      "size": 41343
+    },
+    {
+      "path": "push.js",
+      "size": 6668
+    },
+    {
+      "path": "sw.js",
+      "size": 4014
+    },
+    {
+      "path": "theme.js",
+      "size": 16422
+    },
+    {
+      "path": "updates.js",
+      "size": 10962
+    },
+    {
+      "path": "assets/icon-180.png",
+      "size": 25116
+    },
+    {
+      "path": "assets/icon-192.png",
+      "size": 28096
+    },
+    {
+      "path": "assets/icon-512.png",
+      "size": 121885
+    },
+    {
+      "path": "assets/icon.ico",
+      "size": 87794
+    },
+    {
+      "path": "assets/logo-print.png",
+      "size": 170848
+    },
+    {
+      "path": "assets/logo.png",
+      "size": 161628
+    }
+  ],
+  "bytes": 904672
+}

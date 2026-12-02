@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1a18">
+<title>CAMOMILA UNIFORMES</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="preload" as="image" href="assets/logo-print.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camomila">
+<link rel="stylesheet" href="app.css">
+<script src="app-config.js"></script>
+<script>
+// Aplica as cores do cliente antes de desenhar a tela.
+(function(){var c=(window.APP_CONFIG||{}).colors||{},r=document.documentElement.style,m={accent:'--accent',accentText:'--accent-text',bg:'--bg',panel:'--panel',panel2:'--panel2',text:'--text',muted:'--muted',line:'--line'};for(var k in m)if(c[k])r.setProperty(m[k],c[k]);document.title=(window.APP_CONFIG||{}).name||document.title;})();
+</script>
+<script src="theme.js"></script>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="core.js"></script>
+<script src="cloud-sync.js"></script>
+</head>
+<body class="auth-locked">
+
+<div id="authGate">
+  <div class="auth-card">
+    <img id="authLogo" src="assets/logo-print.png" alt="Camomila Uniformes">
+    <h1 class="auth-hello">Que bom ter você aqui</h1>
+    <p class="sub auth-lead">Entre com seu usuário e PIN.</p>
+    <form id="authForm" autocomplete="on">
+      <label>Nome de usuário<input id="authUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: camila" required></label>
+      <label>PIN
+        <span class="pinwrap"><input id="authPin" class="pin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="current-password" required placeholder="••••••"><button type="button" id="authPinToggle" aria-label="Mostrar PIN" aria-pressed="false">👁</button></span>
+      </label>
+      <button class="primary" id="authSubmit" type="submit">ENTRAR</button>
+      <button type="button" class="linkbtn" id="authForgot">Esqueci o PIN</button>
+    </form>
+    <form id="forgotForm" hidden>
+      <div class="recover-head"><span class="recover-ico">✉️</span><h1>Esqueci o PIN</h1><p class="sub">Digite o e-mail que você cadastrou em Configurações › Minha conta. Vamos mandar um link para você criar um PIN novo.</p></div>
+      <label>E-mail<input id="forgotEmail" type="email" autocomplete="email" required placeholder="seu@email.com"></label>
+      <button class="primary" id="forgotSubmit" type="submit">ENVIAR LINK</button>
+      <button type="button" id="forgotSim" class="sim-btn" hidden>Abrir a página do link (simulação do modo de teste)</button>
+      <button type="button" class="linkbtn" id="forgotBack">Voltar</button>
+    </form>
+    <form id="newPinForm" hidden>
+      <div class="recover-head"><span class="recover-ico">🔑</span><h1>Criar PIN novo</h1><p class="sub" id="newPinTitle">Confirme seu nome de usuário e escolha um PIN novo de 6 números.</p></div>
+      <label>Seu nome de usuário<input id="recUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: camila" required></label>
+      <label>PIN novo<input id="newPin" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required placeholder="••••••"></label>
+      <label>Repita o PIN novo<input id="newPin2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required placeholder="••••••"></label>
+      <button class="primary" id="newPinSubmit" type="submit">SALVAR PIN E ENTRAR</button>
+      <button type="button" class="linkbtn" id="newPinCancel">Cancelar</button>
+    </form>
+    <div id="authMessage" role="status" hidden></div>
+    <p class="auth-note">Camomila Uniformes · acesso da equipe</p>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <button class="brand" data-go="inicio" aria-label="Início"><img class="logo" src="assets/logo.png" alt="Camomila Uniformes"></button>
+    <div class="switch" id="areaSwitch" role="group" aria-label="Área"></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidefoot"><span id="sideUser"></span><br><span id="sideToday"></span><div class="bycadu">START DESIGN · BY CADU · <span id="appVersion">1.7.1</span></div></div>
+  </aside>
+  <main class="main">
+    <header class="top"><h2 id="pageTitle">Início</h2><div class="tools"><span class="sync" id="syncStatus">Conectando…</span><button class="bell" id="fsBtn" type="button" aria-label="Tela cheia" title="Tela cheia (F11)">⛶</button><button class="bell" id="bellBtn" aria-label="Avisos" data-go="avisos">🔔<span class="count" id="bellCount" hidden></span></button></div></header>
+    <div class="switch mobile-switch" id="areaSwitchMobile" role="group" aria-label="Área"></div>
+    <div class="content">
+      <div id="updateBanner" class="notice hidden" style="margin-bottom:14px"></div>
+      <section id="page-inicio" class="page"></section>
+      <section id="page-producao" class="page hidden"></section>
+      <section id="page-orcamentos" class="page hidden"></section>
+      <section id="page-os" class="page hidden"></section>
+      <section id="page-terceirizacao" class="page hidden"></section>
+      <section id="page-clientes" class="page hidden"></section>
+      <section id="page-custos" class="page hidden"></section>
+      <section id="page-financeiro" class="page hidden"></section>
+      <section id="page-relatorios" class="page hidden"></section>
+      <section id="page-agenda" class="page hidden"></section>
+      <section id="page-avisos" class="page hidden"></section>
+      <section id="page-config" class="page hidden"></section>
+    </div>
+  </main>
+</div>
+<nav class="mobilebar" id="mobilebar"></nav>
+<div id="modals"></div>
+
+<script src="auth.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+<script src="push.js"></script>
+<script src="updates.js"></script>
+<script>
+// Botão de tela cheia (também funciona com F11 no PC).
+(function(){var b=document.getElementById('fsBtn'),d=document,el=d.documentElement;
+ var can=el.requestFullscreen||el.webkitRequestFullscreen; if(!can){b.hidden=true;return;}
+ function on(){return d.fullscreenElement||d.webkitFullscreenElement;}
+ function sync(){b.textContent=on()?'🗗':'⛶';b.title=on()?'Sair da tela cheia (Esc)':'Tela cheia (F11)';}
+ b.onclick=function(){try{var p=on()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):can.call(el);if(p&&p.catch)p.catch(function(){});}catch(e){}};
+ d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);sync();})();
+</script>
+</body>
+</html>
