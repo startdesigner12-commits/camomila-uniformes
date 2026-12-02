@@ -2,10 +2,10 @@
    O app procura versão nova na cópia publicada na internet (START_CONFIG.UPDATE_URL ou APP_URL),
    baixa sozinho em segundo plano e troca de versão sozinho quando ninguém está no meio de um cadastro
    (nenhuma janela aberta e nenhum campo sendo digitado). Depois mostra "App atualizado".
-   Verifica ao abrir e a cada 10 minutos. Ninguém precisa baixar instalador de novo. */
+   Verifica ao abrir, a cada 2 minutos e quando a janela volta ao foco; mostra um aviso no canto inferior direito. Ninguém precisa baixar instalador de novo. */
 (() => {
   'use strict';
-  const CURRENT='1.8.0';
+  const CURRENT='1.8.1';
   const PREFIX = 'camomila-app-', META = 'camomila-meta';
   // De onde vêm as atualizações: no PC (servidor local do instalador) busca na versão publicada; online, no próprio site.
   const CFG = window.START_CONFIG || {};
@@ -47,11 +47,8 @@
   async function autoFlow() {
     if (!canStage()) return; // sem service worker ainda (primeira abertura): espera a próxima verificação
     if (st.phase === 'available' && !st.error) await download();
-    if (st.phase === 'ready') {
-      clearTimeout(applyTimer);
-      const tryApply = () => { if (busy()) { applyTimer = setTimeout(tryApply, 20000); return; } try { sessionStorage.setItem('cm-updated-to', st.latest.version); } catch (_) {} apply(); };
-      tryApply();
-    }
+    // Baixou: mostra o aviso no canto e espera a pessoa clicar em "Atualizar agora".
+    if (st.phase === 'ready') { st.hidden = false; paint(); }
   }
 
   async function download() {
@@ -114,7 +111,7 @@
     } catch (e) { console.error('Atualização (plano B):', e); return false; }
   }
   async function now() { if (st.phase === 'available') { st.error = ''; await download(); } if (st.phase === 'ready') { try { sessionStorage.setItem('cm-updated-to', st.latest.version); } catch (_) {} apply(); } }
-  function later() { st.hidden = true; paint(); }
+  function later() { st.hidden = true; paint(); setTimeout(() => { st.hidden = false; paint(); }, 30 * 60 * 1000); } // volta em 30 min
 
   // ---- Desenho (o mesmo bloco serve para o aviso do topo e para Configurações) ----
   function block(compact) {
@@ -148,7 +145,7 @@
     pop.innerHTML = `<button class="x" data-upd="later" aria-label="Fechar">×</button><div class="ic">⟳</div><div class="tx"><b>Atualização ${v} disponível</b>
       ${st.phase === 'downloading' ? `<small>Baixando… ${pct.toFixed(0)}%</small><div class="upd-bar"><div style="width:${pct.toFixed(1)}%"></div></div>` : `<small>${esc(st.latest.notes || 'Novidades no app.')}</small>`}
       ${st.error ? `<small class="upd-err">${esc(st.error)}</small>` : ''}
-      ${st.phase !== 'downloading' ? '<button class="primary small" data-upd="now">Atualizar agora</button>' : ''}</div>`;
+      ${st.phase === 'ready' ? '<small>Já baixada. Clique para atualizar (leva 2 segundos).</small>' : ''}${st.phase !== 'downloading' ? '<button class="primary small" data-upd="now">Atualizar agora</button>' : ''}</div>`;
     bind(pop);
   }
   views.add(paintPop);
@@ -174,6 +171,8 @@
     if (done && done === CURRENT) setTimeout(() => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = `✓ App atualizado para a versão ${CURRENT}`; document.body.append(t); setTimeout(() => t.remove(), 4500); }, 1200);
   });
   check(); // já procura na abertura, antes mesmo do login
-  setInterval(() => { if (st.phase !== 'downloading') check(); }, 10 * 60 * 1000);
+  setInterval(() => { if (st.phase !== 'downloading') check(); }, 2 * 60 * 1000);
+  window.addEventListener('focus', () => { if (st.phase !== 'downloading') check(); });
+  window.addEventListener('online', () => check());
   window.CamomilaUpdates = { check, download, apply, renderPanel, version: CURRENT, state: st };
 })();

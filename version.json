@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.0",
-  "notes": "OS: botões Imprimir PDF e Salvar PDF (escolhendo a pasta).",
+  "version": "1.8.1",
+  "notes": "Aviso de atualização aparece sozinho no canto da tela.",
   "releases": [
+    {
+      "version": "1.8.1",
+      "date": "02/12/2026",
+      "changes": [
+        "O app procura atualização a cada 2 minutos e sempre que você volta para a janela.",
+        "Quando tem versão nova, aparece sozinho um aviso no canto inferior direito com \"Atualizar agora\" (não precisa ir em Configurações)."
+      ]
+    },
     {
       "version": "1.8.0",
       "date": "02/12/2026",
@@ -260,7 +268,7 @@
     },
     {
       "path": "updates.js",
-      "size": 13423
+      "size": 13606
     },
     {
       "path": "assets/icon-180.png",
@@ -287,5 +295,5 @@
       "size": 161628
     }
   ],
-  "bytes": 931307
+  "bytes": 931490
 }
