@@ -96,7 +96,7 @@
 <script src="updates.js"></script>
 <script>
 // Botão de tela cheia (também funciona com F11 no PC).
-(function(){var b=document.getElementById('fsBtn'),d=document,el=d.documentElement;
+(function(){var b=document.getElementById('fsBtn'),d=document,el=d.documentElement;if(window.chrome&&window.chrome.webview){b.hidden=true;return;}
  var can=el.requestFullscreen||el.webkitRequestFullscreen; if(!can){b.hidden=true;return;}
  function on(){return d.fullscreenElement||d.webkitFullscreenElement;}
  function sync(){b.textContent=on()?'🗗':'⛶';b.title=on()?'Sair da tela cheia (Esc)':'Tela cheia (F11)';}
