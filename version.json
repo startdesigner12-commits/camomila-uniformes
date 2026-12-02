@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.3",
-  "notes": "Clientes: cidade, e-mail e botões de ações.",
+  "version": "1.8.4",
+  "notes": "Clientes: logo do WhatsApp no botão e nova lixeira.",
   "releases": [
+    {
+      "version": "1.8.4",
+      "date": "02/12/2026",
+      "changes": [
+        "Botão WhatsApp com a logo do WhatsApp.",
+        "Botão de excluir com o ícone de lixeira vermelho com borda."
+      ]
+    },
     {
       "version": "1.8.3",
       "date": "02/12/2026",
@@ -234,11 +242,11 @@
     },
     {
       "path": "app.css",
-      "size": 37380
+      "size": 37484
     },
     {
       "path": "app.js",
-      "size": 149480
+      "size": 150299
     },
     {
       "path": "auth.js",
@@ -313,5 +321,5 @@
       "size": 161628
     }
   ],
-  "bytes": 937051
+  "bytes": 937974
 }
