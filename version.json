@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.7",
-  "notes": "\"Feito por\" em orçamentos, pedidos e ordens de serviço.",
+  "version": "1.8.8",
+  "notes": "E-mail pessoal de cada usuário para recuperar o PIN.",
   "releases": [
+    {
+      "version": "1.8.8",
+      "date": "02/12/2026",
+      "changes": [
+        "Configurações › Usuários: ao liberar alguém, cadastre o e-mail pessoal dele; cada pessoa da lista tem o botão \"✉ E-mail\" para cadastrar ou trocar.",
+        "Esqueci o PIN: o link para criar um PIN novo vai para o e-mail pessoal de cada um."
+      ]
+    },
     {
       "version": "1.8.7",
       "date": "02/12/2026",
@@ -269,7 +277,7 @@
     },
     {
       "path": "app.js",
-      "size": 152536
+      "size": 155049
     },
     {
       "path": "auth.js",
@@ -344,5 +352,5 @@
       "size": 161628
     }
   ],
-  "bytes": 941322
+  "bytes": 943835
 }

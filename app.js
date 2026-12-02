@@ -1132,12 +1132,12 @@
     const sess = window.MM_SESSION || {}, supa = window.mmSupabase && window.mmSupabase();
     if (sess.local || !supa) { el.innerHTML = `<div class="card"><h2>Usuários</h2><p class="muted">${sess.local ? 'No modo de teste há só o acesso deste aparelho.' : 'Precisa de internet para gerenciar usuários.'} Com o Supabase configurado, o administrador libera aqui o nome de cada funcionário, e ele entra com esse nome e um PIN que ele mesmo escolhe.</p></div>`; return; }
     el.innerHTML = '<div class="card"><div class="muted">Carregando…</div></div>';
-    const [{ data: members, error }, { data: invites }] = await Promise.all([supa.from('malharia_members').select('user_id,username,full_name,role,created_at').order('created_at'), sess.role === 'admin' ? supa.from('malharia_invites').select('username,full_name,created_at') : Promise.resolve({ data: [] })]);
+    const [{ data: members, error }, { data: invites }] = await Promise.all([supa.from('malharia_members').select('user_id,username,full_name,role,created_at,recovery_email').order('created_at'), sess.role === 'admin' ? supa.from('malharia_invites').select('*') : Promise.resolve({ data: [] })]);
     if (error) { el.innerHTML = `<div class="card"><p>Não foi possível carregar os usuários: ${esc(error.message)}</p></div>`; return; }
     const admin = sess.role === 'admin';
-    el.innerHTML = `<div class="card"><h2>Quem entra no app</h2><div class="list">${(members || []).map(u => `<div class="row"><div><b>${esc(u.full_name || u.username)}</b><small>usuário: ${esc(u.username)} · ${u.role === 'admin' ? 'administrador' : 'funcionário'}</small></div>${admin && u.role !== 'admin' ? `<button class="small danger" data-act="user-del" data-id="${u.user_id}">Tirar acesso</button>` : ''}</div>`).join('')}</div></div>
-      ${admin ? `<div class="card"><h2>Liberar um funcionário</h2><p class="muted">Cadastre o nome de usuário aqui. Depois, no aparelho dele, ele digita esse mesmo nome e escolhe um PIN: na primeira vez, o acesso é criado.</p><div class="form"><label>Nome de usuário<input data-inv="username" placeholder="ex.: joana" autocapitalize="none"></label><label>Nome<input data-inv="full_name" placeholder="Joana"></label></div><div class="actions" style="margin-top:10px"><button class="primary" data-act="invite-add">Liberar</button></div>
-      ${(invites || []).length ? `<h3 class="accent" style="font-size:13px;margin-top:14px">Aguardando primeiro acesso</h3><div class="list">${invites.map(i => `<div class="row"><div><b>${esc(i.username)}</b><small>${esc(i.full_name)}</small></div><button class="small danger" data-act="invite-del" data-id="${esc(i.username)}">Cancelar</button></div>`).join('')}</div>` : ''}<p class="hint">Esqueceu o PIN? O Cadu redefine pelo painel do Supabase.</p></div>` : ''}`;
+    el.innerHTML = `<div class="card"><h2>Quem entra no app</h2><div class="list">${(members || []).map(u => `<div class="row"><div><b>${esc(u.full_name || u.username)}</b><small>usuário: ${esc(u.username)} · ${u.role === 'admin' ? 'administrador' : 'funcionário'}</small><small>${u.recovery_email ? `✉ ${esc(u.recovery_email)}` : '<span style="color:var(--bad)">sem e-mail para recuperar o PIN</span>'}</small></div><div class="qacts">${admin || u.user_id === (sess.user || {}).id ? `<button class="small" data-act="user-email" data-id="${u.user_id}" data-email="${esc(u.recovery_email || '')}" data-name="${esc(u.full_name || u.username)}">✉ E-mail</button>` : ''}${admin && u.role !== 'admin' ? `<button class="small danger" data-act="user-del" data-id="${u.user_id}">Tirar acesso</button>` : ''}</div></div>`).join('')}</div></div>
+      ${admin ? `<div class="card"><h2>Liberar um funcionário</h2><p class="muted">Cadastre o nome de usuário aqui. Depois, no aparelho dele, ele digita esse mesmo nome e escolhe um PIN: na primeira vez, o acesso é criado.</p><div class="form"><label>Nome de usuário<input data-inv="username" placeholder="ex.: joana" autocapitalize="none"></label><label>Nome<input data-inv="full_name" placeholder="Joana"></label><label class="wide">E-mail pessoal (para recuperar o PIN)<input data-inv="email" type="email" placeholder="joana@gmail.com" autocomplete="off"></label></div><div class="actions" style="margin-top:10px"><button class="primary" data-act="invite-add">Liberar</button></div>
+      ${(invites || []).length ? `<h3 class="accent" style="font-size:13px;margin-top:14px">Aguardando primeiro acesso</h3><div class="list">${invites.map(i => `<div class="row"><div><b>${esc(i.username)}</b><small>${esc(i.full_name)}${i.recovery_email ? ' · ✉ ' + esc(i.recovery_email) : ''}</small></div><button class="small danger" data-act="invite-del" data-id="${esc(i.username)}">Cancelar</button></div>`).join('')}</div>` : ''}<p class="hint">Esqueceu o PIN? Na tela de entrada, toque em <b>Esqueci o PIN</b> e digite o seu e-mail: o link para criar um PIN novo chega no e-mail pessoal de cada um.</p></div>` : ''}`;
   }
 
   // ======================= Cliques e mudanças (delegados) =======================
@@ -1231,10 +1231,29 @@
       case 'invite-add': {
         const supa = window.mmSupabase(), username = C.slug(document.querySelector('[data-inv=username]').value), full_name = document.querySelector('[data-inv=full_name]').value.trim();
         if (username.length < 2) return toast('Digite o nome de usuário.');
-        const { error } = await supa.from('malharia_invites').insert({ workspace: app.workspace, username, full_name, created_by: (window.MM_SESSION.user || {}).id });
+        const email = (document.querySelector('[data-inv=email]').value || '').trim().toLowerCase();
+        if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Confira o e-mail.');
+        const row = { workspace: app.workspace, username, full_name, created_by: (window.MM_SESSION.user || {}).id };
+        let { error } = await supa.from('malharia_invites').insert(email ? { ...row, recovery_email: email } : row);
+        if (error && /recovery_email/.test(error.message)) { ({ error } = await supa.from('malharia_invites').insert(row)); if (!error) toast('Liberado, mas o e-mail não foi guardado: falta atualizar o banco.'); }
         if (error) return toast(/duplicate/i.test(error.message) ? 'Esse nome já foi liberado.' : error.message); toast(`Liberado: ${username}`); return render();
       }
       case 'invite-del': { const { error } = await window.mmSupabase().from('malharia_invites').delete().eq('workspace', app.workspace).eq('username', id); if (error) toast(error.message); return render(); }
+      case 'user-email': {
+        const cur = a.dataset.email || '', who = a.dataset.name || '';
+        const m = modal({ title: `E-mail de ${who}`, body: `<form class="form"><label class="wide">E-mail pessoal (para recuperar o PIN)<input type="email" data-f="email" value="${esc(cur)}" placeholder="nome@gmail.com"></label></form>`, footer: '<button data-x="cancel">Cancelar</button><button class="primary" data-x="ok">Salvar</button>' });
+        m.q('[data-x=cancel]').onclick = m.close;
+        m.q('[data-x=ok]').onclick = async () => {
+          const email = m.q('[data-f=email]').value.trim().toLowerCase();
+          if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Confira o e-mail.');
+          const supa = window.mmSupabase(), mine = id === ((window.MM_SESSION || {}).user || {}).id;
+          const { error } = mine ? await supa.rpc('malharia_set_recovery_email', { p_email: email }) : await supa.rpc('malharia_admin_set_email', { p_user: id, p_email: email });
+          if (error) return toast(/malharia_admin_set_email/.test(error.message) ? 'Falta atualizar o banco para salvar o e-mail de outra pessoa.' : error.message);
+          if (mine && window.MM_SESSION) window.MM_SESSION.recoveryEmail = email;
+          m.close(); toast('E-mail salvo.'); render();
+        };
+        return;
+      }
       case 'user-del': if (await confirmBox('Tirar o acesso desta pessoa ao app?', 'Tirar acesso')) { const { error } = await window.mmSupabase().from('malharia_members').delete().eq('user_id', id); if (error) toast(error.message); render(); } return;
     }
   });
