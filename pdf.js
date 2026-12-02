@@ -40,6 +40,8 @@
   }
 
   // ---------- Orçamento detalhado (no estilo da START, em fundo branco com amarelo, cinza e verde) ----------
+  // Contato da empresa: o que estiver em Configurações › Empresa, senão o padrão da Camomila.
+  const withCo = c => { const d = app.company || {}; c = c || {}; return { ...d, ...Object.fromEntries(Object.entries(c).filter(([, v]) => v)) }; };
   const Q = { y: '#f5c518', yd: '#c99a00', g: '#4e8a10', gl: '#eef5e4', k: '#3d3833', m: '#8a8178', l: '#e8e0d0', c: '#fbf7ec' };
   const ICON = {
     ig: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="${Q.yd}" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="${Q.yd}"/></svg>`,
@@ -89,7 +91,7 @@
     .sign{display:grid;grid-template-columns:2fr 1fr;gap:10mm;margin-top:9mm}.sign div{border-top:1.5px solid ${Q.k};padding-top:5px;font-size:9px;color:${Q.m};letter-spacing:1px;text-transform:uppercase}`;
   }
   function quote(q, ctx) {
-    const client = ctx.client || {}, co = ctx.company || {}, items = q.items || [], total = C.itemsTotal(items);
+    const client = ctx.client || {}, co = withCo(ctx.company), items = q.items || [], total = C.itemsTotal(items);
     const valid = q.date ? C.shift(q.date, Number(q.validDays) || 15) : '';
     const num = String(q.number || 0).padStart(4, '0'), code = `ORC-${String(app.shortName || app.name || 'CAM').slice(0, 3).toUpperCase()}-${num}`;
     const logo = esc(abs(app.logoPrint || app.logo)), pieces = C.piecesOf(items);
@@ -144,7 +146,7 @@
 
   async function drawQuote(q, ctx) {
     // Estilo da planilha da Camomila (verde, linhas marcadas), mais caprichado.
-    const client = ctx.client || {}, co = ctx.company || {}, s = ctx.settings || {}, items = q.items || [];
+    const client = ctx.client || {}, co = withCo(ctx.company), s = ctx.settings || {}, items = q.items || [];
     const total = C.itemsTotal(items), pieces = C.piecesOf(items), num = String(q.number || 0);
     const valid = q.date ? C.shift(q.date, Number(q.validDays) || Number(s.quoteValidity) || 15) : '';
     const deadline = q.deadline || s.quoteDeadline || `${s.dueDays || 7} dias úteis após a aprovação da arte`;
@@ -297,7 +299,7 @@
     .social{display:flex;justify-content:center;align-items:center;gap:14px;font-size:10px;margin-top:7mm;padding-top:5mm;border-top:1px solid ${Q.l}}.social span{display:inline-flex;align-items:center;gap:6px}.social em{width:2px;height:13px;background:${Q.y}}`;
   }
   function os(o, ctx) {
-    const client = ctx.client || {}, co = ctx.company || {}, ps = o.pieces || [], logo = esc(abs(app.logoPrint || app.logo));
+    const client = ctx.client || {}, co = withCo(ctx.company), ps = o.pieces || [], logo = esc(abs(app.logoPrint || app.logo));
     const ORDER = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16'];
     const sortSz = obj => Object.entries(obj || {}).sort((a, b) => (ORDER.indexOf(a[0]) + 1 || 99) - (ORDER.indexOf(b[0]) + 1 || 99));
     const qtyOf = p => Object.values(p.sizes || {}).reduce((a, n) => a + (Number(n) || 0), 0);

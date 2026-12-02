@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.7.1",
-  "notes": "Orçamento no estilo da planilha da Camomila.",
+  "version": "1.7.2",
+  "notes": "Botões legíveis e contato da Camomila no rodapé.",
   "releases": [
+    {
+      "version": "1.7.2",
+      "date": "02/12/2026",
+      "changes": [
+        "Botões da tela do orçamento em imagem (Voltar, Copiar, Salvar, PDF, Imprimir) bem mais legíveis.",
+        "Rodapé do orçamento, da OS e dos PDFs com o WhatsApp (47) 99980-0072 e o Instagram @camomilauniformes."
+      ]
+    },
     {
       "version": "1.7.1",
       "date": "02/12/2026",
@@ -127,15 +135,15 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3068
+      "size": 3279
     },
     {
       "path": "app.css",
-      "size": 33848
+      "size": 34471
     },
     {
       "path": "app.js",
-      "size": 137593
+      "size": 137692
     },
     {
       "path": "auth.js",
@@ -167,7 +175,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 41343
+      "size": 41599
     },
     {
       "path": "push.js",
@@ -210,5 +218,5 @@
       "size": 161628
     }
   ],
-  "bytes": 904672
+  "bytes": 905861
 }

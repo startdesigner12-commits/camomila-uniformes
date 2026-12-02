@@ -24,6 +24,9 @@ window.APP_CONFIG = {
     line: '#463f39',
   },
 
+  // Contato que vai no rodapé do orçamento, da OS e dos PDFs (pode mudar em Configurações › Empresa)
+  company: { name: 'Camomila Uniformes', phone: '(47) 99980-0072', instagram: '@camomilauniformes' },
+
   // Áreas e abas ligadas (desligue com false o que este cliente não usa).
   // producao / terceirizacao = as duas áreas separadas; as outras abas aparecem dentro de cada área.
   tabs: {

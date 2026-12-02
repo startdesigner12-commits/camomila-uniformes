@@ -200,3 +200,11 @@ html.theme-light .os-st.parcial{color:#1d5f99}
 @media(max-width:900px){.line.qq{grid-template-columns:80px 1fr 1fr}.line.qq .qq-model{grid-column:2/-1}}
 .qart{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px;border:1px dashed var(--line);border-radius:14px;background:var(--panel2)}
 .qart-l{font-weight:700;font-size:13px}.qart .qx{border-top:0;padding-top:0;grid-column:auto;display:flex;gap:12px;align-items:center}
+/* Barra do orçamento em imagem / pré-visualização: sempre legível, em qualquer tema */
+.preview header{background:#1f1b18;border:1px solid #3a332d;border-radius:14px;padding:10px 12px;color:#f6f1e8}
+.preview header b{color:#f6f1e8;font-size:15px}
+.preview header button{background:#2e2925;color:#f6f1e8;border:1px solid #4d453e;font-weight:700;font-size:14px;padding:10px 14px}
+.preview header button:hover{background:#3a332d;border-color:#f5c518}
+.preview header button.primary{background:#f5c518;color:#2a2420;border-color:#f5c518}
+.preview header button.primary:hover{background:#ffd43b}
+.qcard-tip{color:#f1ece4}
