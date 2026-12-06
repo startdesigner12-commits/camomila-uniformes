@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.0",
-  "notes": "Várias fotos no orçamento, no pedido e na ordem de serviço.",
+  "version": "1.9.1",
+  "notes": "Logo anima ao sair; flores girando na tela de entrar.",
   "releases": [
+    {
+      "version": "1.9.1",
+      "date": "06/12/2026",
+      "changes": [
+        "Ao tocar em Sair, a logo anima e depois aparece a tela de entrar.",
+        "Na tela de entrar, as flores de cima (esquerda) e de baixo (direita) giram devagar.",
+        "Botão discreto embaixo: \"Parar animação\" / \"Continuar animação\" (o app lembra a escolha)."
+      ]
+    },
     {
       "version": "1.9.0",
       "date": "06/12/2026",
@@ -289,7 +298,7 @@
     },
     {
       "path": "app.css",
-      "size": 39346
+      "size": 40157
     },
     {
       "path": "app.js",
@@ -297,7 +306,7 @@
     },
     {
       "path": "auth.js",
-      "size": 16248
+      "size": 16370
     },
     {
       "path": "cloud-sync.js",
@@ -317,7 +326,7 @@
     },
     {
       "path": "index.html",
-      "size": 10275
+      "size": 10863
     },
     {
       "path": "manifest.webmanifest",
@@ -368,5 +377,5 @@
       "size": 161628
     }
   ],
-  "bytes": 951157
+  "bytes": 952678
 }

@@ -138,6 +138,7 @@
   window.mmLogout = async function () {
     try { if (supa) await supa.auth.signOut({ scope: 'local' }); } catch (_) {}
     try { $('authPin').value = ''; } catch (_) {}
+    try { sessionStorage.removeItem('cm-splash'); } catch (_) {} // ao sair, a logo anima de novo antes da tela de entrar
     location.reload();
   };
   window.mmSupabase = () => supa;
