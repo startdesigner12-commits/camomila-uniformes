@@ -5,7 +5,7 @@
    Verifica ao abrir, a cada 2 minutos e quando a janela volta ao foco; mostra um aviso no canto inferior direito. Ninguém precisa baixar instalador de novo. */
 (() => {
   'use strict';
-  const CURRENT='1.9.3';
+  const CURRENT='1.9.4';
   const PREFIX = 'camomila-app-', META = 'camomila-meta';
   // De onde vêm as atualizações: no PC (servidor local do instalador) busca na versão publicada; online, no próprio site.
   const CFG = window.START_CONFIG || {};
@@ -95,6 +95,7 @@
       });
       if (!ok && !(await applyHere(v))) { st.phase = 'available'; st.error = 'Os arquivos baixados não foram encontrados. Baixe de novo.'; paint(); return; }
     }
+    try { sessionStorage.removeItem('cm-splash'); } catch (_) {} // depois de atualizar, a logo anima de novo antes do login
     location.reload();
   }
   // Plano B: troca de versão pela própria página (o service worker lê a versão ativa do mesmo lugar).

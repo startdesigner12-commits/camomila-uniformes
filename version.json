@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.3",
-  "notes": "Quanto foi vendido no Início e nos Relatórios.",
+  "version": "1.9.4",
+  "notes": "Logo animada também depois de atualizar.",
   "releases": [
+    {
+      "version": "1.9.4",
+      "date": "06/12/2026",
+      "changes": [
+        "Depois de atualizar o app, a logo aparece animada antes da tela de entrar."
+      ]
+    },
     {
       "version": "1.9.3",
       "date": "06/12/2026",
@@ -365,7 +372,7 @@
     },
     {
       "path": "updates.js",
-      "size": 13692
+      "size": 13817
     },
     {
       "path": "assets/icon-180.png",
@@ -392,5 +399,5 @@
       "size": 161628
     }
   ],
-  "bytes": 956787
+  "bytes": 956912
 }
