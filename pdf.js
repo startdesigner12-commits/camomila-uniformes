@@ -219,7 +219,8 @@
     const deadline = q.deadline || s.quoteDeadline || `${s.dueDays || 7} dias úteis após a aprovação da arte`;
     const payment = q.payment || s.quotePayment || '50% de entrada e 50% na entrega';
     const logo = await loadImg(abs(app.logoPrint || app.logo));
-    const art = await loadImg(q.img || ((items.find(i => i.img) || {}).img) || '');
+    const artSrc = (Array.isArray(q.imgs) && q.imgs.length ? q.imgs : [q.img || ((items.find(i => i.img) || {}).img) || '']).filter(Boolean).slice(0, 3);
+    const arts = (await Promise.all(artSrc.map(loadImg))).filter(Boolean), art = arts[0];
     const G = { bg: '#e8f3dd', bg2: '#f4f9ee', line: '#b9d39f', dark: '#4e8a10', ink: '#3d3833', muted: '#6f7a63' };
     const W = 1080, P = 28, IW = W - P * 2, S = 2;
     const cols = [{ t: 'QTDE', w: 84, a: 'center' }, { t: 'MODELO', w: 0, a: 'center' }, { t: 'COR', w: 128, a: 'center' }, { t: 'TAMANHO', w: 118, a: 'center' }, { t: 'R$', w: 132, a: 'right' }, { t: 'TOTAL', w: 150, a: 'right' }];
@@ -234,9 +235,9 @@
       // ---- Cabeçalho: marca (e foto pequena ao lado) | Criado em / Válido até / Orçamento nº
       const HH = 232, RC = 270, LW = IW - RC;
       fill(P, y, IW, HH, G.bg);
-      const artW = art ? 190 : 0;
+      const boxW = arts.length > 1 ? 140 : 190, artW = arts.length ? arts.length * boxW + (arts.length - 1) * 10 : 0;
       if (logo && draw) { const aw = LW - artW - 40, r = Math.min((aw - 20) / logo.width, (HH - 40) / logo.height); g.drawImage(logo, P + (aw - logo.width * r) / 2 + 10, y + (HH - logo.height * r) / 2, logo.width * r, logo.height * r); }
-      if (art) { const bx = P + LW - artW - 18, by = y + 15, bw = artW, bh = HH - 30; if (draw) { rr(g, bx, by, bw, bh, 12); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = G.line; g.lineWidth = 2; g.stroke(); const r = Math.min((bw - 14) / art.width, (bh - 14) / art.height); g.drawImage(art, bx + (bw - art.width * r) / 2, by + (bh - art.height * r) / 2, art.width * r, art.height * r); } }
+      arts.forEach((im, k) => { const bx = P + LW - artW - 18 + k * (boxW + 10), by = y + 15, bw = boxW, bh = HH - 30; if (draw) { rr(g, bx, by, bw, bh, 12); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = G.line; g.lineWidth = 2; g.stroke(); const r = Math.min((bw - 14) / im.width, (bh - 14) / im.height); g.drawImage(im, bx + (bw - im.width * r) / 2, by + (bh - im.height * r) / 2, im.width * r, im.height * r); } });
       const rx = P + LW; line(rx, y, rx, y + HH, G.dark, 3);
       const c1 = 80, c2 = 50, c3 = HH - c1 - c2;
       text('Criado em:', rx + RC / 2, y + 32, FONT(600, 19), G.muted, 'center'); text(C.br(q.date), rx + RC / 2, y + 66, FONT(800, 26), G.ink, 'center');
@@ -406,7 +407,7 @@
     const sortSz = obj => Object.entries(obj || {}).filter(([, n]) => Number(n) > 0).sort((a, b) => (ORDER.indexOf(a[0]) + 1 || 99) - (ORDER.indexOf(b[0]) + 1 || 99));
     const rows = []; ps.forEach(p => sortSz(p.sizes).forEach(([k, n]) => rows.push({ n: Number(n), model: p.model || '', sub: [p.fabric, p.details].filter(Boolean).join(' · '), color: p.color || '', size: k })));
     const total = rows.reduce((a, r) => a + r.n, 0);
-    const imgs = ps.map(p => p.img).filter(Boolean).slice(0, 3);
+    const imgs = ps.flatMap(p => (Array.isArray(p.imgs) && p.imgs.length ? p.imgs : [p.img])).filter(Boolean).slice(0, 4);
     const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     const dm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${MES[Number(m[2]) - 1]}` : ''; };
     const num = String(o.number || 0).padStart(4, '0');

@@ -229,3 +229,15 @@ button.btn-del{background:transparent;color:#e53935;border:1.5px solid #e53935;p
 .owed{color:#e53935}.cl-mail{font-size:13px;word-break:break-all}th.right{text-align:right}
 
 .by{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}.by b{color:var(--text);font-weight:700}.kcard .by{margin:6px 0 0}
+/* Galeria de fotos (várias por orçamento, pedido e peça da OS) */
+.gal-grid{display:flex;flex-wrap:wrap;gap:10px}
+.gal-it{position:relative;width:92px;height:92px}
+.gal-img{display:block;width:100%;height:100%;border-radius:12px;background:#fff center/cover no-repeat;border:1px solid var(--line);cursor:zoom-in;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.gal-rm{position:absolute;top:-7px;right:-7px;width:24px;height:24px;border-radius:50%;padding:0;display:grid;place-items:center;background:#e53935;color:#fff;border:2px solid var(--panel,#fff);font-size:15px;line-height:1;cursor:pointer}
+.gal-add{width:92px;height:92px;border:1.5px dashed var(--line);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--muted);background:var(--panel2,transparent);transition:border-color .15s,color .15s}
+.gal-add:hover{border-color:var(--accent);color:var(--text)}.gal-add span{font-size:24px;line-height:1}.gal-add small{font-size:11px;font-weight:600}
+.gal-sm .gal-it,.gal-sm .gal-add{width:64px;height:64px}.gal-sm .gal-grid{gap:8px}.gal-sm .gal-add span{font-size:18px}.gal-sm .gal-rm{width:20px;height:20px;font-size:13px}
+.os-art{display:flex;flex-direction:column;gap:6px}.os-art-l{font-size:12px;font-weight:700;color:var(--muted)}
+.gal-viewer{position:fixed;inset:0;z-index:10000;background:rgba(20,16,12,.82);display:grid;place-items:center;cursor:zoom-out;padding:24px}
+.gal-viewer img{max-width:94vw;max-height:88vh;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.4);background:#fff}
+.gal-viewer button{position:absolute;top:16px;right:18px;width:42px;height:42px;border-radius:50%;border:0;background:#fff;font-size:18px;cursor:pointer}

@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.8.9",
-  "notes": "Animação da logo ao abrir o app.",
+  "version": "1.9.0",
+  "notes": "Várias fotos no orçamento, no pedido e na ordem de serviço.",
   "releases": [
+    {
+      "version": "1.9.0",
+      "date": "06/12/2026",
+      "changes": [
+        "Orçamento, pedido e cada peça da OS aceitam várias fotos (até 8). Dá para escolher várias de uma vez, tirar uma por uma no × e tocar na foto para ver grande.",
+        "A imagem do orçamento mostra até 3 fotos ao lado da logo; a folha dos setores mostra até 4.",
+        "As fotos passam junto do orçamento para o pedido e para a OS."
+      ]
+    },
     {
       "version": "1.8.9",
       "date": "06/12/2026",
@@ -280,11 +289,11 @@
     },
     {
       "path": "app.css",
-      "size": 37620
+      "size": 39346
     },
     {
       "path": "app.js",
-      "size": 155049
+      "size": 157786
     },
     {
       "path": "auth.js",
@@ -316,7 +325,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 54503
+      "size": 54833
     },
     {
       "path": "push.js",
@@ -359,5 +368,5 @@
       "size": 161628
     }
   ],
-  "bytes": 946364
+  "bytes": 951157
 }

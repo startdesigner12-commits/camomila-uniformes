@@ -264,6 +264,31 @@
     return `<div class="line q" data-item><label>Produto<select data-f="productSel"><option value="">Escolha…</option>${prods.map(n => `<option ${n === it.product ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__outro" ${other ? 'selected' : ''}>Outro (escrever)</option></select><input data-f="productTxt" class="${other ? '' : 'hidden'}" value="${other ? esc(it.product) : ''}" placeholder="Nome do produto" style="margin-top:6px"></label><label>Qtd.<input data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty || '')}" required></label><label>Tamanho<input data-f="size" value="${esc(it.size || '')}" placeholder="opcional"></label><label>Cor<input data-f="color" value="${esc(it.color || '')}" placeholder="opcional"></label><label>Valor unit.<input data-f="unit" inputmode="decimal" value="${it.unit != null && it.unit !== '' ? C.moneyInput(it.unit) : ''}" placeholder="0,00" required></label><button type="button" class="small danger" data-x="rm" aria-label="Remover item">✕</button>${quote ? quoteExtras(it) : ''}</div>`;
   }
   // Orçamento: linha igual à planilha da Camomila (QTDE · MODELO · COR · TAMANHO · VALOR · TOTAL) + foto opcional.
+  // ---------- Fotos (várias por orçamento, pedido ou peça da OS) ----------
+  const MAX_PHOTOS = 8;
+  const imgsOf = x => (x && Array.isArray(x.imgs) && x.imgs.length ? x.imgs : (x && x.img ? [x.img] : [])).filter(Boolean);
+  function galleryHtml(imgs, small = false) {
+    imgs = (imgs || []).filter(Boolean);
+    return `<div class="gal${small ? ' gal-sm' : ''}" data-gal${small ? ' data-small' : ''}><input type="hidden" data-gal-val value="${esc(JSON.stringify(imgs))}"><div class="gal-grid">
+      ${imgs.map((src, i) => `<div class="gal-it"><span class="gal-img" data-x="gal-view" data-i="${i}" style="background-image:url('${src}')" title="Ver maior"></span><button type="button" class="gal-rm" data-x="gal-rm" data-i="${i}" aria-label="Tirar foto">×</button></div>`).join('')}
+      ${imgs.length < MAX_PHOTOS ? `<label class="gal-add" title="Adicionar fotos"><span>＋</span><small>${imgs.length ? 'Mais fotos' : (small ? 'Fotos' : 'Adicionar fotos')}</small><input type="file" accept="image/*" multiple data-x="gal-file" hidden></label>` : ''}</div></div>`;
+  }
+  const readGal = el => { try { return JSON.parse((el && el.querySelector('[data-gal-val]') || {}).value || '[]'); } catch (_) { return []; } };
+  const setGal = (gal, imgs) => { const small = gal.hasAttribute('data-small'), form = gal.closest('form'); gal.outerHTML = galleryHtml(imgs.slice(0, MAX_PHOTOS), small); if (form) form.dispatchEvent(new Event('input', { bubbles: true })); };
+  document.addEventListener('change', async e => {
+    if (!e.target.matches('[data-x=gal-file]')) return;
+    const gal = e.target.closest('[data-gal]'), files = [...e.target.files], cur = readGal(gal);
+    if (cur.length + files.length > MAX_PHOTOS) toast(`Até ${MAX_PHOTOS} fotos por vez.`);
+    try { for (const f of files.slice(0, MAX_PHOTOS - cur.length)) cur.push(await shrinkImg(f, 1000)); setGal(gal, cur); } catch (err) { toast(err.message); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-x=gal-rm],[data-x=gal-view]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const gal = b.closest('[data-gal]'), imgs = readGal(gal), i = Number(b.dataset.i);
+    if (b.dataset.x === 'gal-rm') { imgs.splice(i, 1); setGal(gal, imgs); return; }
+    const v = document.createElement('div'); v.className = 'gal-viewer'; v.innerHTML = `<img src="${imgs[i]}" alt=""><button type="button" aria-label="Fechar">✕</button>`;
+    v.onclick = () => v.remove(); document.body.append(v);
+  }, true);
   function quoteExtras(it) {
     return `<div class="qx" data-qx><span class="qx-thumb" data-thumb style="${it.img ? `background-image:url('${it.img}')` : ''}">${it.img ? '' : '🖼'}</span><input type="hidden" data-f="img" value="${esc(it.img || '')}">
       <div class="qx-btns"><label class="btnlike small">${it.img ? 'Trocar foto' : '＋ Foto da arte (opcional)'}<input type="file" accept="image/*" data-x="img-file" hidden></label>${it.img ? '<button type="button" class="small" data-x="img-rm">Tirar</button>' : ''}</div></div>`;
@@ -473,8 +498,7 @@
     return `<section class="os-piece" data-piece>
       <div class="os-piece-h"><b data-piece-title>Peça ${i + 1}</b><span class="os-piece-tot"><b data-piece-qty>${osPieceQty(p)}</b> peças</span><div class="actions"><button type="button" class="small" data-x="piece-dup" title="Copiar esta peça (ex.: mesmo modelo em outra cor)">Copiar</button><button type="button" class="small danger" data-x="piece-rm" aria-label="Remover peça">✕</button></div></div>
       <div class="os-piece-b">
-        <div class="os-art"><span class="os-art-img" data-art style="${p.img ? `background-image:url('${p.img}')` : ''}">${p.img ? '' : '<span>Arte / modelo</span>'}</span><input type="hidden" data-p="img" value="${esc(p.img || '')}">
-          <label class="btnlike small">${p.img ? 'Trocar' : '＋ Imagem'}<input type="file" accept="image/*" data-x="art-file" hidden></label>${p.img ? '<button type="button" class="small" data-x="art-rm">Tirar</button>' : ''}</div>
+        <div class="os-art"><span class="os-art-l">Arte / modelo</span>${galleryHtml(imgsOf(p), true)}</div>
         <div class="os-fields">
           <div class="os-row"><label>Modelo<input data-p="model" list="osModels" value="${esc(p.model || '')}" placeholder="Ex.: Camiseta"></label><label>Tipo de tecido<input data-p="fabric" list="osFabrics" value="${esc(p.fabric || '')}" placeholder="Ex.: 100% poliéster (sublimada)"></label><label>Cor<input data-p="color" list="osColors" value="${esc(p.color || '')}" placeholder="Ex.: Colorida"></label></div>
           <div class="sz-wrap"><div class="sz-h"><span>Tamanhos e quantidades</span><label class="chk"><input type="checkbox" data-x="kids" ${kidsOn ? 'checked' : ''}> Infantil</label></div>
@@ -508,7 +532,7 @@
       const sizes = {};
       el.querySelectorAll('[data-sz]').forEach(inp => { const box = inp.closest('.sz'), nm = box.querySelector('[data-sz-name]'), key = (nm ? nm.value.trim().toUpperCase() : inp.dataset.sz); const n = Math.max(0, Math.floor(Number(inp.value) || 0)); if (key && n) sizes[key] = (sizes[key] || 0) + n; });
       const v = k => el.querySelector(`[data-p=${k}]`).value.trim();
-      return { model: v('model'), fabric: v('fabric'), color: v('color'), details: v('details'), unit: C.parseMoney(v('unit')), img: el.querySelector('[data-p=img]').value, sizes, kids: el.querySelector('[data-x=kids]').checked };
+      return { model: v('model'), fabric: v('fabric'), color: v('color'), details: v('details'), unit: C.parseMoney(v('unit')), imgs: readGal(el), img: readGal(el)[0] || '', sizes, kids: el.querySelector('[data-x=kids]').checked };
     };
     const summary = () => {
       const ps = m.qa('[data-piece]').map(readPiece), all = {}; let tot = 0, val = 0;
@@ -539,7 +563,7 @@
     const save = () => {
       try {
         const clientId = readClient(m, 'producao');
-        const pieces = m.qa('[data-piece]').map(readPiece).filter(p => p.model || osPieceQty(p) || p.img);
+        const pieces = m.qa('[data-piece]').map(readPiece).filter(p => p.model || osPieceQty(p) || imgsOf(p).length);
         if (!pieces.length) throw new Error('Coloque pelo menos uma peça.');
         const noQty = pieces.findIndex(p => !osPieceQty(p)); if (noQty >= 0) throw new Error(`Peça ${noQty + 1}: digite a quantidade em pelo menos um tamanho.`);
         const noModel = pieces.findIndex(p => !p.model); if (noModel >= 0) throw new Error(`Peça ${noModel + 1}: escreva o modelo.`);
@@ -634,7 +658,7 @@
       body: `<form class="form" data-form>${clientField(qd.clientId, 'producao')}<label>Data<input type="date" data-f="date" value="${qd.date}" required></label><label>Validade (dias)<input type="number" min="1" data-f="validDays" value="${qd.validDays}"></label>
         <label>Contato<input data-f="contact" value="${esc(qd.contact || '')}" placeholder="Com quem você fala (ex.: Juarez)"></label>
         <label>Título (opcional)<input data-f="title" value="${esc(qd.title && qd.title !== 'Orçamento' ? qd.title : '')}" placeholder="Ex.: Uniformes da equipe 2027"></label>
-        <div class="wide qart"><span class="qart-l">Foto da arte <small class="muted">(opcional)</small></span>${quoteExtras({ img: qd.img || ((qd.items || []).find(i => i.img) || {}).img || '' })}</div>
+        <div class="wide qart"><span class="qart-l">Fotos da arte <small class="muted">(opcional, até ${MAX_PHOTOS})</small></span>${galleryHtml(imgsOf(qd).length ? imgsOf(qd) : [((qd.items || []).find(i => i.img) || {}).img].filter(Boolean))}</div>
         <h3>Itens <small class="muted" style="font-weight:500">· o total de cada linha e o total geral são calculados sozinhos</small></h3>${itemsEditor(qd.items, true)}
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
@@ -644,7 +668,7 @@
     const save = () => {
       try {
         const clientId = readClient(m, 'producao'), items = validItems(readItems(m));
-        Object.assign(qd, { clientId, items, date: C.iso(m.q('[data-f=date]').value) || today(), validDays: Math.max(1, Number(m.q('[data-f=validDays]').value) || 15), notes: m.q('[data-f=notes]').value.trim(), title: m.q('[data-f=title]').value.trim(), contact: m.q('[data-f=contact]').value.trim(), img: (m.q('.qart [data-f=img]') || {}).value || '', updatedAt: new Date().toISOString() });
+        Object.assign(qd, { clientId, items, date: C.iso(m.q('[data-f=date]').value) || today(), validDays: Math.max(1, Number(m.q('[data-f=validDays]').value) || 15), notes: m.q('[data-f=notes]').value.trim(), title: m.q('[data-f=title]').value.trim(), contact: m.q('[data-f=contact]').value.trim(), imgs: readGal(m.q('.qart [data-gal]')), img: readGal(m.q('.qart [data-gal]'))[0] || '', updatedAt: new Date().toISOString() });
         upsert('quotes', qd); return true;
       } catch (e) { toast(e.message); return false; }
     };
@@ -665,7 +689,7 @@
       if (n) p.sizes[sz] = (p.sizes[sz] || 0) + n;
     });
     pieces.forEach(p => { p.kids = OS_SIZES_KIDS.some(k => p.sizes[k] > 0); });
-    if (q.img && pieces[0]) pieces[0].img = q.img;
+    const qi = imgsOf(q); if (qi.length && pieces[0]) { pieces[0].imgs = qi; pieces[0].img = qi[0]; }
     return { clientId: q.clientId, contact: q.contact || '', pieces: pieces.length ? pieces : [{}], notes: [q.title, q.notes].filter(Boolean).join(' · '), quoteId: q.id };
   }
   // Botão "Ordem de serviço" do orçamento: cria (ou atualiza) a OS sozinho e já abre as folhas dos setores.
@@ -675,7 +699,7 @@
     const s = get('settings');
     let o;
     if (old) {
-      d.pieces.forEach(p => { const was = (old.pieces || []).find(x => (x.model || '').toLowerCase() === (p.model || '').toLowerCase() && (x.color || '').toLowerCase() === (p.color || '').toLowerCase()); if (was) { p.fabric = p.fabric || was.fabric || ''; p.details = was.details || ''; p.img = p.img || was.img || ''; } });
+      d.pieces.forEach(p => { const was = (old.pieces || []).find(x => (x.model || '').toLowerCase() === (p.model || '').toLowerCase() && (x.color || '').toLowerCase() === (p.color || '').toLowerCase()); if (was) { p.fabric = p.fabric || was.fabric || ''; p.details = was.details || ''; if (!imgsOf(p).length && imgsOf(was).length) { p.imgs = imgsOf(was); p.img = p.imgs[0]; } } });
       o = { ...old, ...d, contact: d.contact || old.contact || '', quoteId: d.quoteId || old.quoteId, notes: old.notes || d.notes, updatedAt: new Date().toISOString() };
     } else {
       o = { id: C.uid('os'), number: C.nextNumber(get('os')), date: today(), due: C.defaultDue(today(), s.dueDays, s.holidays), status: 'aberta', phone: '', showPrices: false, createdAt: new Date().toISOString(), ...d };
@@ -695,7 +719,8 @@
     const ord = find('orders', id); if (!ord) return;
     const q = ord.quoteId && find('quotes', ord.quoteId);
     const old = (ord.osId && find('os', ord.osId)) || (q && q.osId && find('os', q.osId)) || get('os').find(x => x.orderId === ord.id);
-    const d = quoteOSData({ ...ord, contact: (q && q.contact) || '', img: (q && q.img) || '', title: '', notes: '', id: q ? q.id : undefined });
+    const oi = imgsOf(ord).length ? imgsOf(ord) : imgsOf(q);
+    const d = quoteOSData({ ...ord, contact: (q && q.contact) || '', imgs: oi, img: oi[0] || '', title: '', notes: '', id: q ? q.id : undefined });
     if (!q) delete d.quoteId;
     const o = makeOS(d, old, { orderId: ord.id });
     ord.osId = o.id; upsert('orders', ord);
@@ -723,7 +748,7 @@
     const m = modal({ title: existing ? `Pedido #${o.number}${o.createdBy ? ' · feito por ' + o.createdBy : ''}` : 'Novo pedido', wide: true, draft: 'pedido-' + (existing ? o.id : 'novo'), reopen: () => openOrder(id),
       body: `<form class="form" data-form>${clientField(o.clientId, 'producao')}<label>Data do pedido<input type="date" data-f="date" value="${o.date}" required></label><label>Prazo de entrega <span class="hint">(${s.dueDays} dias úteis; pode mudar)</span><input type="date" data-f="due" value="${o.due || ''}"></label>
         <label class="wide">Etapa<select data-f="stage">${stages.map(x => `<option value="${x.id}" ${x.id === o.stageId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-        <h3>Itens</h3>${itemsEditor(o.items)}<label class="wide">Observações<textarea data-f="notes" rows="2">${esc(o.notes)}</textarea></label>${payBox}</form>`,
+        <h3>Itens</h3>${itemsEditor(o.items)}<div class="wide qart"><span class="qart-l">Fotos da arte <small class="muted">(opcional, até ${MAX_PHOTOS})</small></span>${galleryHtml(imgsOf(o).length ? imgsOf(o) : imgsOf(o.quoteId && find('quotes', o.quoteId)))}</div><label class="wide">Observações<textarea data-f="notes" rows="2">${esc(o.notes)}</textarea></label>${payBox}</form>`,
       footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}<button data-x="cancel">Cancelar</button><button data-x="to-os">▤ Ordem de serviço</button><button class="primary" data-x="save">Salvar pedido</button>` });
     bindClientField(m); bindItems(m);
     let dueManual = !!o.dueManual;
@@ -732,7 +757,7 @@
     const doSave = () => {
       const clientId = readClient(m, 'producao'), items = validItems(readItems(m));
       const last = stages[stages.length - 1], stageId = m.q('[data-f=stage]').value;
-      Object.assign(o, { clientId, items, date: C.iso(m.q('[data-f=date]').value) || today(), due: C.iso(m.q('[data-f=due]').value), dueManual, stageId, notes: m.q('[data-f=notes]').value.trim(), updatedAt: new Date().toISOString() });
+      Object.assign(o, { clientId, items, date: C.iso(m.q('[data-f=date]').value) || today(), due: C.iso(m.q('[data-f=due]').value), dueManual, stageId, notes: m.q('[data-f=notes]').value.trim(), imgs: readGal(m.q('.qart [data-gal]')), img: readGal(m.q('.qart [data-gal]'))[0] || '', updatedAt: new Date().toISOString() });
       o.deliveredAt = last && stageId === last.id ? (o.deliveredAt || today()) : null;
       upsert('orders', o);
       if (!existing) {
