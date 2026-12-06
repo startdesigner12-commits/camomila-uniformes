@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.4",
-  "notes": "Logo animada também depois de atualizar.",
+  "version": "1.9.5",
+  "notes": "Nova aba Camom Magic: melhora e vetoriza logos (salva .AI, .EPS, .PDF, .SVG).",
   "releases": [
+    {
+      "version": "1.9.5",
+      "date": "06/12/2026",
+      "changes": [
+        "Nova aba ✦ Camom Magic: abre uma logo em baixa qualidade, limpa o ruído, alisa os traços e vetoriza.",
+        "Ajustes de cores, fidelidade, limpeza, tirar fundo; comparação Antes | Depois arrastando; trocar ou juntar cores.",
+        "Salva em .AI (Corel / Illustrator), .EPS, .PDF, .SVG e PNG grande — no computador já abre direto na Área de Trabalho."
+      ]
+    },
     {
       "version": "1.9.4",
       "date": "06/12/2026",
@@ -320,11 +329,11 @@
     },
     {
       "path": "app.css",
-      "size": 41706
+      "size": 46068
     },
     {
       "path": "app.js",
-      "size": 158823
+      "size": 158938
     },
     {
       "path": "auth.js",
@@ -348,7 +357,7 @@
     },
     {
       "path": "index.html",
-      "size": 10910
+      "size": 11005
     },
     {
       "path": "manifest.webmanifest",
@@ -397,7 +406,19 @@
     {
       "path": "assets/logo.png",
       "size": 161628
+    },
+    {
+      "path": "magic.js",
+      "size": 23187
+    },
+    {
+      "path": "magic-worker.js",
+      "size": 9880
+    },
+    {
+      "path": "vendor/imagetracer.js",
+      "size": 47405
     }
   ],
-  "bytes": 956912
+  "bytes": 1041956
 }

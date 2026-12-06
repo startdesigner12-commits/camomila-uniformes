@@ -58,7 +58,7 @@
   // Duas áreas totalmente separadas (como Designer e Camisetas na START). Configurações é comum às duas.
   const tabOn = id => (app.tabs || {})[id] !== false;
   const AREA_PAGES = {
-    producao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'producao', ico: '✂', label: 'Pedidos' }, { id: 'orcamentos', ico: '✎', label: 'Orçamentos' }, { id: 'os', ico: '▤', label: 'Ordens de serviço' }],
+    producao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'producao', ico: '✂', label: 'Pedidos' }, { id: 'orcamentos', ico: '✎', label: 'Orçamentos' }, { id: 'os', ico: '▤', label: 'Ordens de serviço' }, { id: 'magic', ico: '✦', label: 'Camom Magic' }],
     terceirizacao: [{ id: 'inicio', ico: '⌂', label: 'Início' }, { id: 'terceirizacao', ico: '⇄', label: 'Serviços' }],
   };
   const SHARED_AREA_PAGES = [{ id: 'clientes', ico: '☺', label: 'Clientes' }, { id: 'custos', ico: '↘', label: 'Custos' }, { id: 'financeiro', ico: '$', label: 'Financeiro' },
@@ -187,7 +187,7 @@
     const t = today();
     $('sideToday').textContent = new Date(t + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
     const n = currentAlerts().length; $('bellCount').hidden = !n; $('bellCount').textContent = n;
-    const fn = { inicio: renderHome, producao: renderProducao, orcamentos: renderQuotesPage, os: renderOS, terceirizacao: renderJobs, clientes: renderClients, custos: renderCosts, financeiro: renderFinance, relatorios: renderReports, agenda: renderAgenda, avisos: renderAlerts, config: renderConfig }[ui.page];
+    const fn = { inicio: renderHome, producao: renderProducao, orcamentos: renderQuotesPage, os: renderOS, terceirizacao: renderJobs, clientes: renderClients, custos: renderCosts, financeiro: renderFinance, relatorios: renderReports, magic: el => window.CamomMagic && window.CamomMagic.render(el), agenda: renderAgenda, avisos: renderAlerts, config: renderConfig }[ui.page];
     if (fn) fn($('page-' + ui.page));
   }
   window.camomilaRender = () => { if (!document.querySelector('.modal')) render(); else { const n = currentAlerts().length; $('bellCount').hidden = !n; $('bellCount').textContent = n; } };

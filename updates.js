@@ -5,7 +5,7 @@
    Verifica ao abrir, a cada 2 minutos e quando a janela volta ao foco; mostra um aviso no canto inferior direito. Ninguém precisa baixar instalador de novo. */
 (() => {
   'use strict';
-  const CURRENT='1.9.4';
+  const CURRENT='1.9.5';
   const PREFIX = 'camomila-app-', META = 'camomila-meta';
   // De onde vêm as atualizações: no PC (servidor local do instalador) busca na versão publicada; online, no próprio site.
   const CFG = window.START_CONFIG || {};
