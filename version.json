@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.1",
-  "notes": "Logo anima ao sair; flores girando na tela de entrar.",
+  "version": "1.9.2",
+  "notes": "Flor girando no canto da tela principal.",
   "releases": [
+    {
+      "version": "1.9.2",
+      "date": "06/12/2026",
+      "changes": [
+        "Tela principal: flor girando devagar no canto de baixo à direita (fica atrás dos quadros e para junto com \"Parar animação\")."
+      ]
+    },
     {
       "version": "1.9.1",
       "date": "06/12/2026",
@@ -298,7 +305,7 @@
     },
     {
       "path": "app.css",
-      "size": 40157
+      "size": 41087
     },
     {
       "path": "app.js",
@@ -326,7 +333,7 @@
     },
     {
       "path": "index.html",
-      "size": 10863
+      "size": 10910
     },
     {
       "path": "manifest.webmanifest",
@@ -377,5 +384,5 @@
       "size": 161628
     }
   ],
-  "bytes": 952678
+  "bytes": 953655
 }

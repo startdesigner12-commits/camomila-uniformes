@@ -251,3 +251,11 @@ button.btn-del{background:transparent;color:#e53935;border:1.5px solid #e53935;p
 .anim-toggle{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;background:transparent;border:0;color:rgba(90,78,62,.55);font-size:12px;font-weight:600;letter-spacing:.3px;padding:6px 12px;border-radius:20px;cursor:pointer}
 .anim-toggle:hover{color:rgba(90,78,62,.9);background:rgba(255,255,255,.5)}
 @media (prefers-reduced-motion:reduce){#authGate:before,#authGate:after{animation:none}}
+/* Flor girando no canto de baixo à direita da tela principal (para junto com "Parar animação") */
+body:not(.auth-locked):after{content:"";position:fixed;right:-120px;bottom:-120px;width:340px;height:340px;border-radius:50%;pointer-events:none;z-index:0;opacity:.55;
+ background:radial-gradient(circle closest-side,#f5c518 0 17%,#f0b90b 19%,transparent 20%),repeating-conic-gradient(from 4deg,#fff 0 10deg,transparent 10deg 18deg);
+ -webkit-mask:radial-gradient(circle closest-side,#000 0 96%,transparent 100%);mask:radial-gradient(circle closest-side,#000 0 96%,transparent 100%);filter:drop-shadow(0 6px 14px rgba(120,95,30,.10));animation:flSpinR 46s linear infinite}
+body.anim-off:after{animation-play-state:paused}
+.app{position:relative;z-index:1}
+@media(max-width:700px){body:not(.auth-locked):after{width:220px;height:220px;right:-90px;bottom:-90px}}
+@media (prefers-reduced-motion:reduce){body:after{animation:none}}
