@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.2",
-  "notes": "Flor girando no canto da tela principal.",
+  "version": "1.9.3",
+  "notes": "Quanto foi vendido no Início e nos Relatórios.",
   "releases": [
+    {
+      "version": "1.9.3",
+      "date": "06/12/2026",
+      "changes": [
+        "Início: card \"Vendido no mês\" com o total dos pedidos fechados no mês (mesmo que só uma parte tenha sido paga) e quanto falta receber.",
+        "Relatórios: Vendido no período, Já recebido dessas vendas, Falta receber dessas vendas, gráfico Vendido x entrou x saiu e Vendas por cliente. Também no PDF do relatório."
+      ]
+    },
     {
       "version": "1.9.2",
       "date": "06/12/2026",
@@ -305,11 +313,11 @@
     },
     {
       "path": "app.css",
-      "size": 41087
+      "size": 41706
     },
     {
       "path": "app.js",
-      "size": 157786
+      "size": 158823
     },
     {
       "path": "auth.js",
@@ -325,7 +333,7 @@
     },
     {
       "path": "core.js",
-      "size": 17677
+      "size": 18662
     },
     {
       "path": "email-recuperar-pin.html",
@@ -341,7 +349,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 54833
+      "size": 55324
     },
     {
       "path": "push.js",
@@ -384,5 +392,5 @@
       "size": 161628
     }
   ],
-  "bytes": 953655
+  "bytes": 956787
 }

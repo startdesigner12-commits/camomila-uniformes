@@ -450,7 +450,9 @@
   }
   function report(r, ctx) {
     const body = `${head(ctx)}<div class="title"><h1>RELATÓRIO${ctx.areaLabel ? ' · ' + esc(ctx.areaLabel.toUpperCase()) : ''}</h1><span>${C.br(r.from)} a ${C.br(r.to)}</span></div>
+      ${ctx.area !== 'terceirizacao' ? `<div class="cards"><div><span>Vendido</span><b>${C.brl(r.sold)}</b><small>${r.soldCount} pedidos · ${r.soldPieces} peças</small></div><div><span>Já recebido dessas vendas</span><b>${C.brl(r.soldPaid)}</b></div><div><span>Falta receber dessas vendas</span><b>${C.brl(r.soldOpen)}</b></div></div>` : ''}
       <div class="cards"><div><span>Entrou</span><b>${C.brl(r.income)}</b></div><div><span>Saiu</span><b>${C.brl(r.expense)}</b></div><div><span>Saldo</span><b style="color:${r.balance < 0 ? '#c62828' : '#2e7d32'}">${C.brl(r.balance)}</b></div><div><span>A receber (fim do período)</span><b>${C.brl(r.receivable)}</b></div></div>
+      ${ctx.area !== 'terceirizacao' && r.soldByClient.length ? `<div class="sec"><h2>Vendas por cliente</h2>${bars(r.soldByClient)}</div>` : ''}
       <div class="sec"><h2>Entradas por forma</h2>${bars(r.byMethod)}</div>
       <div class="sec"><h2>Custos por categoria</h2>${bars(r.byCategory)}</div>
       <div class="sec"><h2>Produção: ${r.production.total} peças</h2>${bars(ctx.area === 'producao' ? r.production.byProduct : ctx.area === 'terceirizacao' ? r.production.byService : r.production.byService.concat(r.production.byProduct), false)}</div>

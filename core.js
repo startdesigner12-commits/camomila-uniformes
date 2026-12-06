@@ -182,7 +182,15 @@
     const productRows = doneOrders.flatMap(o => (o.items || []).map(it => [it.product || 'Produto', qtyOf(it.qty)]));
     const clientRows = doneJobs.map(j => [j.clientId, piecesOf(j.lines)]).concat(doneOrders.map(o => [o.clientId, piecesOf(o.items)]));
     const receivableEnd = receivables(state, to).reduce((s, r) => s + cents(r.owed), 0);
+    // Vendas: pedidos fechados no período (pela data do pedido), mesmo que só uma parte já tenha sido paga.
+    const soldOrders = (state.orders || []).filter(o => inRange(o.date, from, to));
+    const allPays = state.payments || [];
+    const soldC = soldOrders.reduce((s, o) => s + cents(orderTotal(o)), 0);
+    const soldPaidC = soldOrders.reduce((s, o) => s + Math.min(cents(orderTotal(o)), cents(paidSum(paymentsFor('order', o.id, allPays)))), 0);
+    const soldByClient = (() => { const m = new Map(); for (const o of soldOrders) { const k = clients.get(o.clientId) || 'Cliente removido'; m.set(k, fromCents(cents(m.get(k) || 0) + cents(orderTotal(o)))); } return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value); })();
     return {
+      sold: fromCents(soldC), soldCount: soldOrders.length, soldPieces: soldOrders.reduce((s, o) => s + piecesOf(o.items), 0),
+      soldPaid: fromCents(soldPaidC), soldOpen: fromCents(soldC - soldPaidC), soldByClient,
       from, to, income, expense, balance: fromCents(cents(income) - cents(expense)),
       byMethod, byOrigin, byCategory,
       production: {
