@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.5",
-  "notes": "Nova aba Camom Magic: melhora e vetoriza logos (salva .AI, .EPS, .PDF, .SVG).",
+  "version": "1.9.6",
+  "notes": "Camom Magic: motor novo de precisão e fundo chapado automático.",
   "releases": [
+    {
+      "version": "1.9.6",
+      "date": "06/12/2026",
+      "changes": [
+        "Camom Magic com motor próprio de precisão: contorno exato da borda, cantos pontudos de verdade, retas viram retas e curvas Bézier lisas (iguais às do Corel).",
+        "Fundo chapado (preto, cinza, colorido) é reconhecido sozinho e some também de dentro das letras; em fundo branco, as partes brancas da logo são mantidas.",
+        "Tons de borda serrilhada não viram mais uma cor a mais (sem contorno cinza em volta da logo)."
+      ]
+    },
     {
       "version": "1.9.5",
       "date": "06/12/2026",
@@ -409,16 +418,20 @@
     },
     {
       "path": "magic.js",
-      "size": 23187
+      "size": 25042
     },
     {
       "path": "magic-worker.js",
-      "size": 9880
+      "size": 13024
     },
     {
       "path": "vendor/imagetracer.js",
       "size": 47405
+    },
+    {
+      "path": "magic-engine.js",
+      "size": 14436
     }
   ],
-  "bytes": 1041956
+  "bytes": 1061391
 }

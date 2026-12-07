@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = { src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
-  const O = { colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: true, bgTol: 18, quality: 4 };
+  const O = { bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: true, bgTol: 18, quality: 4 };
   let worker = null, el = null;
   const $ = s => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,13 +33,14 @@
     <div class="mg">
       <aside class="mg-side card">
         <label class="mg-drop" data-drop><input type="file" accept="image/*" data-mg="file" hidden><span class="mg-drop-ic">⇪</span><b>Abrir imagem</b><small>ou arraste aqui · ou Ctrl+V</small></label>
-        <div class="mg-grp"><div class="mg-l">Cores <b data-v="colors">${O.colors}</b></div><input type="range" min="2" max="16" step="1" value="${O.colors}" data-o="colors"><small>Quantas cores a logo tem (sem contar o fundo).</small></div>
+        <div class="mg-grp"><div class="mg-l">Cores <b data-v="colors">${O.colors}</b></div><input type="range" min="1" max="16" step="1" value="${O.colors}" data-o="colors"><small>Quantas cores a logo tem (sem contar o fundo).</small></div>
         <div class="mg-grp"><div class="mg-l">Fidelidade aos traços <b data-v="fidelity">${O.fidelity}</b></div><input type="range" min="1" max="5" step="1" value="${O.fidelity}" data-o="fidelity"><small>1 = mais liso · 5 = segue cada detalhe.</small></div>
         <div class="mg-grp"><div class="mg-l">Limpar ruído / JPG <b data-v="clean">${O.clean}</b></div><input type="range" min="0" max="4" step="1" value="${O.clean}" data-o="clean"></div>
         <div class="mg-grp"><div class="mg-l">Alisar contornos <b data-v="smooth">${O.smooth}</b></div><input type="range" min="0" max="3" step="1" value="${O.smooth}" data-o="smooth"></div>
         <div class="mg-grp"><div class="mg-l">Ignorar manchinhas até <b data-v="minArea">${O.minArea}</b> px</div><input type="range" min="0" max="120" step="2" value="${O.minArea}" data-o="minArea"></div>
         <div class="mg-grp"><div class="mg-l">Ampliar antes de vetorizar <b data-v="quality">${O.quality}×</b></div><input type="range" min="1" max="4" step="1" value="${O.quality}" data-o="quality"><small>Mais = curvas mais suaves (demora um pouco mais).</small></div>
         <label class="mg-chk"><input type="checkbox" data-o="removeBg" ${O.removeBg ? 'checked' : ''}> Tirar o fundo (fica transparente)</label>
+        <label class="mg-chk" data-bgin><input type="checkbox" data-o="bgInside"> Tirar o fundo também de dentro (miolo do A, do O…)</label>
         <div class="mg-grp" data-bgtol><div class="mg-l">Tolerância do fundo <b data-v="bgTol">${O.bgTol}</b></div><input type="range" min="2" max="60" step="1" value="${O.bgTol}" data-o="bgTol"></div>
         <label class="mg-chk"><input type="checkbox" data-o="corners" ${O.corners ? 'checked' : ''}> Manter cantos retos</label>
         <button class="primary mg-go" data-mg="go" disabled>✦ Melhorar e vetorizar</button>
@@ -85,7 +86,7 @@
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = b.dataset.z; S.zoom = z === 'fit' ? 1 : Math.max(0.5, Math.min(8, S.zoom * (z === '+' ? 1.5 : 1 / 1.5))); applyZoom(); });
     el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => save(b.dataset.save));
   }
-  const syncBg = () => { const b = el.querySelector('[data-bgtol]'); if (b) b.hidden = !O.removeBg; };
+  const syncBg = () => { const b = el.querySelector('[data-bgtol]'), c = el.querySelector('[data-bgin]'); if (b) b.hidden = !O.removeBg; if (c) c.hidden = !O.removeBg; };
 
   function loadFile(f) {
     S.name = (f.name || 'logo').replace(/\.[^.]+$/, '') || 'logo';
@@ -96,6 +97,7 @@
       el.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('sel', x.dataset.view === 'split'));
       el.querySelector('[data-mg=go]').disabled = false;
       // sugere a quantidade de cores olhando a imagem
+      O.bgInside = !borderIsWhite(img); const bi = el.querySelector('[data-o=bgInside]'); if (bi) bi.checked = O.bgInside;
       O.colors = guessColors(img); const r = el.querySelector('[data-o=colors]'); r.value = O.colors; el.querySelector('[data-v=colors]').textContent = O.colors;
       run();
     };
@@ -103,6 +105,14 @@
     img.src = url;
   }
 
+  // Fundo branco/claro: o miolo branco costuma ser parte da logo (aro branco). Fundo escuro/colorido: miolo é fundo.
+  function borderIsWhite(img) {
+    const c = document.createElement('canvas'), s = Math.min(1, 200 / Math.max(img.width, img.height)); c.width = Math.max(2, Math.round(img.width * s)); c.height = Math.max(2, Math.round(img.height * s));
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height;
+    let n = 0, wsum = 0; const chk = p => { const i = p * 4; if (d[i + 3] < 128) { wsum++; } else if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) wsum++; n++; };
+    for (let x = 0; x < W; x++) { chk(x); chk((H - 1) * W + x); } for (let y = 0; y < H; y++) { chk(y * W); chk(y * W + W - 1); }
+    return wsum / n > 0.6;
+  }
   // Estima quantas cores "de verdade" a logo tem: agrupa tons parecidos e ignora os que quase não aparecem.
   function guessColors(img) {
     const c = document.createElement('canvas'), s = Math.min(1, 220 / Math.max(img.width, img.height));
@@ -115,9 +125,22 @@
       for (const k of cl) { const v = (k.r / k.n - d[i]) ** 2 + (k.g / k.n - d[i + 1]) ** 2 + (k.b / k.n - d[i + 2]) ** 2; if (v < bv) { bv = v; best = k; } }
       if (best) { best.r += d[i]; best.g += d[i + 1]; best.b += d[i + 2]; best.n++; } else cl.push({ r: d[i], g: d[i + 1], b: d[i + 2], n: 1 });
     }
-    const tot = cl.reduce((a, k) => a + k.n, 0) || 1, real = cl.filter(k => k.n / tot > 0.006);
-    const hasWhiteBg = O.removeBg && real.some(k => k.r / k.n > 225 && k.g / k.n > 225 && k.b / k.n > 225);
-    return Math.max(2, Math.min(12, real.length - (hasWhiteBg ? 1 : 0)));
+    const tot = cl.reduce((a, k) => a + k.n, 0) || 1;
+    let real = cl.filter(k => k.n / tot > 0.006).map(k => [k.r / k.n, k.g / k.n, k.b / k.n, k.n]);
+    // fundo chapado = cor que domina a borda: não conta como cor da logo
+    if (O.removeBg) {
+      const W = c.width, Hh = c.height, edge = []; for (let x = 0; x < W; x++) edge.push(x, (Hh - 1) * W + x); for (let y = 0; y < Hh; y++) edge.push(y * W, y * W + W - 1);
+      let br = 0, bg = 0, bb = 0, bn = 0; for (const p of edge) { br += d[p * 4]; bg += d[p * 4 + 1]; bb += d[p * 4 + 2]; bn++; }
+      const B = [br / bn, bg / bn, bb / bn]; real = real.filter(k => (k[0] - B[0]) ** 2 + (k[1] - B[1]) ** 2 + (k[2] - B[2]) ** 2 > 45 * 45);
+      real.push([...B, 0]); real.bg = true;
+    }
+    // tom "de passagem" (fica no meio do caminho entre duas cores = borda serrilhada) não conta
+    const between = (c0, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2; if (L2 < 60 * 60) return false; const t = ((c0[0] - a[0]) * ab[0] + (c0[1] - a[1]) * ab[1] + (c0[2] - a[2]) * ab[2]) / L2; if (t < 0.12 || t > 0.88) return false; const q = [a[0] + ab[0] * t - c0[0], a[1] + ab[1] * t - c0[1], a[2] + ab[2] * t - c0[2]]; return q[0] ** 2 + q[1] ** 2 + q[2] ** 2 < 28 * 28; };
+    const bigger = real.slice().sort((x, y) => y[3] - x[3]);
+    const keep = real.filter(c0 => c0[3] === 0 || !bigger.some(a => a !== c0 && a[3] >= c0[3] && bigger.some(b => b !== c0 && b !== a && b[3] >= c0[3] * 0.5 && between(c0, a, b))));
+    const logo = keep.filter(k => k[3] !== 0);
+    const hasWhiteBg = false;
+    return Math.max(1, Math.min(12, logo.length));
   }
 
   // Amplia com suavização e manda para o motor.
@@ -137,7 +160,7 @@
     S.w = w; S.h = h; S.up = up;
     // retas só quando são retas mesmo (erro pequeno); curvas aceitam mais desvio = contorno liso
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fringe: true, corners: O.corners, removeBg: O.removeBg, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }
@@ -151,34 +174,22 @@
   }
 
   // ---------- Desenho do vetor ----------
-  function pathsOf(td) {
-    // devolve, por cor, a lista de caminhos (contorno + furos) em coordenadas do desenho
-    const out = [];
-    td.layers.forEach((layer, li) => {
-      const col = td.palette[li]; if (!col || col.a === 0) return;
-      const shapes = [];
-      layer.forEach(p => { if (p.isholepath || !p.segments.length) return; shapes.push([p].concat((p.holechildren || []).map(i => layer[i]).filter(Boolean))); });
-      if (shapes.length) out.push({ color: [col.r, col.g, col.b], shapes });
-    });
-    return out;
-  }
   const r2 = v => Math.round(v * 100) / 100;
+  // camadas na ordem de pintura, já com as cores que a pessoa escolheu
+  const layersOf = td => td.layers.map(l => ({ color: (S.palette && S.palette[l.k]) || l.color, paths: l.paths }));
   function svgString(td, withSize = true) {
-    const groups = pathsOf(td);
-    const d = sub => sub.map(p => { let s = `M${r2(p.segments[0].x1)} ${r2(p.segments[0].y1)}`; for (const g of p.segments) s += g.type === 'Q' ? `Q${r2(g.x2)} ${r2(g.y2)} ${r2(g.x3)} ${r2(g.y3)}` : `L${r2(g.x2)} ${r2(g.y2)}`; return s + 'Z'; }).join('');
-    const body = groups.map(g => `<g fill="${hex(g.color)}" fill-rule="evenodd">${g.shapes.map(sh => `<path d="${d(sh)}"/>`).join('')}</g>`).join('');
+    const P = p => r2(p[0]) + ' ' + r2(p[1]);
+    const body = layersOf(td).map(l => `<path fill="${hex(l.color)}" fill-rule="evenodd" d="${l.paths.map(pa => 'M' + P(pa.start) + pa.segs.map(s => s[0] === 'L' ? 'L' + P(s[1]) : 'C' + P(s[1]) + ' ' + P(s[2]) + ' ' + P(s[3])).join('') + 'Z').join('')}"/>`).join('');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${td.width} ${td.height}"${withSize ? ` width="${td.width}" height="${td.height}"` : ''}><title>${esc(S.name)} - Camom Magic</title>${body}</svg>`;
   }
 
   function paintResult() {
     const td = S.result; if (!td) return;
-    // aplica as cores editadas pela pessoa
-    td.palette = S.palette.map(c => ({ r: c[0], g: c[1], b: c[2], a: 255 })).concat([{ r: 0, g: 0, b: 0, a: 0 }]);
     S.svg = svgString(td, false);
     paintStage(); paintPalette();
-    const nPaths = pathsOf(td).reduce((a, g) => a + g.shapes.length, 0);
+    const nPaths = td.layers.reduce((a, l) => a + l.paths.length, 0), nCurves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0);
     el.querySelector('[data-out]').hidden = false;
-    el.querySelector('[data-stats]').textContent = `${S.palette.length} cores · ${nPaths} formas · ${S.w}×${S.h}px · ${(S.ms / 1000).toFixed(1)}s`;
+    el.querySelector('[data-stats]').textContent = `${td.layers.length} cores · ${nPaths} contornos · ${nCurves} curvas · ${(S.ms / 1000).toFixed(1)}s`;
   }
 
   function cleanURL() {
@@ -228,19 +239,14 @@
   // Percorre os caminhos chamando move/line/curve (curvas convertidas para Bézier cúbica), com o Y invertido (PDF/EPS)
   function walk(td, ops) {
     const { k, H } = geo(td), X = v => r2(v * k), Y = v => r2(H - v * k);
-    for (const g of pathsOf(td)) {
-      ops.color(g.color);
-      for (const sh of g.shapes) {
-        for (const p of sh) {
-          let cx = p.segments[0].x1, cy = p.segments[0].y1; ops.move(X(cx), Y(cy));
-          for (const s of p.segments) {
-            if (s.type === 'Q') { const c1x = cx + 2 / 3 * (s.x2 - cx), c1y = cy + 2 / 3 * (s.y2 - cy), c2x = s.x3 + 2 / 3 * (s.x2 - s.x3), c2y = s.y3 + 2 / 3 * (s.y2 - s.y3); ops.curve(X(c1x), Y(c1y), X(c2x), Y(c2y), X(s.x3), Y(s.y3)); cx = s.x3; cy = s.y3; }
-            else { ops.line(X(s.x2), Y(s.y2)); cx = s.x2; cy = s.y2; }
-          }
-          ops.close();
-        }
-        ops.fill();
+    for (const l of layersOf(td)) {
+      ops.color(l.color);
+      for (const pa of l.paths) {
+        ops.move(X(pa.start[0]), Y(pa.start[1]));
+        for (const s of pa.segs) { if (s[0] === 'L') ops.line(X(s[1][0]), Y(s[1][1])); else ops.curve(X(s[1][0]), Y(s[1][1]), X(s[2][0]), Y(s[2][1]), X(s[3][0]), Y(s[3][1])); }
+        ops.close();
       }
+      ops.fill(); // cada cor é um objeto só (com os furos), igual no Corel
     }
   }
   function contentStream(td, ps) {
