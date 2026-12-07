@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.6",
-  "notes": "Camom Magic: motor novo de precisão e fundo chapado automático.",
+  "version": "1.9.7",
+  "notes": "Camom Magic: refino de traços (retas e círculos perfeitos, poucos nós).",
   "releases": [
+    {
+      "version": "1.9.7",
+      "date": "06/12/2026",
+      "changes": [
+        "Camom Magic: novo \"Refinar traços\" — retas viram retas exatas (horizontais e verticais ficam no prumo), arcos viram círculos de verdade e cantos ficam exatos.",
+        "Círculos cortados em vários pedaços (aro com listras, por exemplo) são reconhecidos como um círculo só.",
+        "Bem menos nós: arquivo mais leve e fácil de editar no Corel."
+      ]
+    },
     {
       "version": "1.9.6",
       "date": "06/12/2026",
@@ -418,11 +427,11 @@
     },
     {
       "path": "magic.js",
-      "size": 25042
+      "size": 25244
     },
     {
       "path": "magic-worker.js",
-      "size": 13024
+      "size": 13155
     },
     {
       "path": "vendor/imagetracer.js",
@@ -430,8 +439,8 @@
     },
     {
       "path": "magic-engine.js",
-      "size": 14436
+      "size": 28555
     }
   ],
-  "bytes": 1061391
+  "bytes": 1075843
 }

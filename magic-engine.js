@@ -169,6 +169,88 @@
     }
   }
 
+  // ===== Refino geométrico: retas perfeitas, arcos de círculo de verdade, cantos exatos, poucos nós =====
+  // Reta pelos pontos (mínimos quadrados total): centro, direção e maior desvio
+  function lineFit(pts) {
+    let mx = 0, my = 0; for (const q of pts) { mx += q[0]; my += q[1]; } mx /= pts.length; my /= pts.length;
+    let sxx = 0, syy = 0, sxy = 0; for (const q of pts) { const dx = q[0] - mx, dy = q[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; }
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy), d = [Math.cos(ang), Math.sin(ang)];
+    let dev = 0; for (const q of pts) dev = Math.max(dev, Math.abs((q[0] - mx) * d[1] - (q[1] - my) * d[0]));
+    return { c: [mx, my], d, dev };
+  }
+  // Círculo pelos pontos (Kasa): centro, raio, maior desvio
+  function circleFit(pts) {
+    let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0, sz = 0; const n = pts.length;
+    for (const [x, y] of pts) { const z = x * x + y * y; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * z; syz += y * z; sz += z; }
+    // resolve [sxx sxy sx; sxy syy sy; sx sy n] [D E F] = -[sxz syz sz]
+    const A = [[sxx, sxy, sx], [sxy, syy, sy], [sx, sy, n]], B = [-sxz, -syz, -sz];
+    const det3 = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+    const D0 = det3(A); if (Math.abs(D0) < 1e-9) return null;
+    const col = k => A.map((r, i) => r.map((v, j) => (j === k ? B[i] : v)));
+    const D = det3(col(0)) / D0, E = det3(col(1)) / D0, F = det3(col(2)) / D0;
+    const cx = -D / 2, cy = -E / 2, r2 = cx * cx + cy * cy - F; if (!(r2 > 0)) return null;
+    const R = Math.sqrt(r2); let dev = 0; for (const [x, y] of pts) dev = Math.max(dev, Math.abs(Math.hypot(x - cx, y - cy) - R));
+    return { c: [cx, cy], R, dev };
+  }
+  const plen = pts => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
+  // Quebra um trecho em retas e arcos; o que não for nem reta nem arco vira curva livre ('B')
+  function decompose(pts, o, depth) {
+    if (pts.length < 3) return [{ t: 'L', pts }];
+    const lf = lineFit(pts), L = plen(pts);
+    // trecho curvinho que encaixa num círculo: arco (antes de virar várias retas)
+    if (pts.length >= 8 && lf.dev > o.lineTol * 0.45) {
+      const cf = circleFit(pts);
+      // só é arco se for curvo de verdade (flecha do arco maior que a tolerância de reta)
+      const nearlyStraight = false;
+      if (cf && !nearlyStraight && cf.dev <= o.arcTol && cf.R > 2 && (L * L / (8 * cf.R) > o.lineTol * 1.2 || lf.dev > o.lineTol)) return [{ t: 'A', pts, fit: cf }];
+      if (nearlyStraight) return [{ t: 'L', pts, fit: lf }];
+    }
+    if (lf.dev <= o.lineTol) return [{ t: 'L', pts, fit: lf }];
+    if (depth < 6 && pts.length >= 10) {
+      // reta mais longa no começo e no fim
+      const longest = (fromStart) => { let lo = 0, hi = pts.length; while (hi - lo > 1) { const m = (lo + hi) >> 1, sl = fromStart ? pts.slice(0, m + 1) : pts.slice(pts.length - 1 - m); if (m >= 2 && lineFit(sl).dev <= o.lineTol * 0.6) lo = m; else if (m < 2) lo = m; else hi = m; } return lo; };
+      const k1 = longest(true), k2 = longest(false), minPts = Math.max(5, o.minLine);
+      const a = k1 >= minPts ? k1 : 0, b = k2 >= minPts ? k2 : 0;
+      if ((a || b) && a + b < pts.length - 2) {
+        const out = [];
+        if (a) out.push({ t: 'L', pts: pts.slice(0, a + 1), fit: lineFit(pts.slice(0, a + 1)) });
+        out.push(...decompose(pts.slice(a, pts.length - b), o, depth + 1));
+        if (b) out.push({ t: 'L', pts: pts.slice(pts.length - 1 - b), fit: lineFit(pts.slice(pts.length - 1 - b)) });
+        return out;
+      }
+      // divide no ponto mais longe da corda e tenta de novo (ex.: dois arcos seguidos)
+      if (depth < 4) {
+        const A0 = pts[0], B0 = pts[pts.length - 1], CL = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]) || 1; let mi = 0, md = -1;
+        for (let i = 4; i < pts.length - 4; i++) { const q = pts[i], dd = Math.abs((B0[0] - A0[0]) * (A0[1] - q[1]) - (A0[0] - q[0]) * (B0[1] - A0[1])) / CL; if (dd > md) { md = dd; mi = i; } }
+        if (mi) { const l = decompose(pts.slice(0, mi + 1), o, depth + 1), r = decompose(pts.slice(mi), o, depth + 1); if (l.concat(r).every(x => x.t !== 'B') && l.length + r.length <= 4) return l.concat(r); }
+      }
+    }
+    return [{ t: 'B', pts }];
+  }
+  // retas quase horizontais/verticais (ou 45°) ficam exatamente retas
+  function snapLine(fit, deg) {
+    const a = Math.atan2(fit.d[1], fit.d[0]) * 180 / Math.PI;
+    for (const t of [0, 90, 180, -90, -180, 45, 135, -45, -135]) if (Math.abs(a - t) <= (t % 90 === 0 ? deg : deg * 0.6)) { const r = t * Math.PI / 180; fit.d = [Math.cos(r), Math.sin(r)]; break; }
+    return fit;
+  }
+  const projLine = (f, q) => { const t = (q[0] - f.c[0]) * f.d[0] + (q[1] - f.c[1]) * f.d[1]; return [f.c[0] + f.d[0] * t, f.c[1] + f.d[1] * t]; };
+  const interLines = (f, g) => { const den = f.d[0] * g.d[1] - f.d[1] * g.d[0]; if (Math.abs(den) < 0.05) return null; const t = ((g.c[0] - f.c[0]) * g.d[1] - (g.c[1] - f.c[1]) * g.d[0]) / den; return [f.c[0] + f.d[0] * t, f.c[1] + f.d[1] * t]; };
+  // arco de círculo de A até B (passando perto de M) em Béziers de no máximo 90°
+  function arcBez(c, R, A, B, M, out) {
+    const a0 = Math.atan2(A[1] - c[1], A[0] - c[0]), a1 = Math.atan2(B[1] - c[1], B[0] - c[0]), am = Math.atan2(M[1] - c[1], M[0] - c[0]);
+    const norm2 = x => { while (x <= -Math.PI) x += 2 * Math.PI; while (x > Math.PI) x -= 2 * Math.PI; return x; };
+    let sw = norm2(a1 - a0); const toM = norm2(am - a0);
+    if (Math.sign(toM) !== Math.sign(sw) || Math.abs(toM) > Math.abs(sw)) sw = sw > 0 ? sw - 2 * Math.PI : sw + 2 * Math.PI;
+    const nseg = Math.max(1, Math.ceil(Math.abs(sw) / (Math.PI / 2) - 1e-6)), st = sw / nseg, k = 4 / 3 * Math.tan(st / 4);
+    let prev = A, pa = a0;
+    for (let i = 1; i <= nseg; i++) {
+      const na = a0 + st * i, P = i === nseg ? B : [c[0] + R * Math.cos(na), c[1] + R * Math.sin(na)];
+      const r0 = Math.hypot(prev[0] - c[0], prev[1] - c[1]), r1 = Math.hypot(P[0] - c[0], P[1] - c[1]);
+      const c1 = [prev[0] - k * r0 * Math.sin(pa), prev[1] + k * r0 * Math.cos(pa)], c2 = [P[0] + k * r1 * Math.sin(na), P[1] - k * r1 * Math.cos(na)];
+      out.push(['C', c1, c2, P]); prev = P; pa = na;
+    }
+  }
+
   function fitLoop(p, o) {
     const n = p.length, cs = findCorners(p, o.cornerK, o.cornerDeg);
     if (cs.length) sharpen(p, cs, Math.max(2, Math.round(o.cornerK * 0.8)));
@@ -178,6 +260,99 @@
     } else { // sem cantos (círculo, gota): divide em 2 metades e emenda liso
       const h = Math.floor(n / 2); parts = [p.slice(0, h + 1), p.slice(h).concat([p[0]])];
     }
+    if (o.refine && o.stage !== 'assemble') {
+      let prims = []; parts.forEach(pts => { if (pts.length >= 2) prims.push(...decompose(pts, o, 0)); });
+      // pedacinhos minúsculos entre duas partes (sobra de canto) somem: as vizinhas se encontram direto
+      if (prims.length > 3) prims = prims.filter((q, i) => { const a = prims[(i + prims.length - 1) % prims.length], b = prims[(i + 1) % prims.length]; return !(plen(q.pts) < o.minLine * 0.9 && (a.t === 'L' || b.t === 'L')); });
+      // retas seguidas quase na mesma direção viram uma reta só
+      for (let i = 0; i < prims.length && prims.length > 2; i++) { const a = prims[i], b = prims[(i + 1) % prims.length]; if (a.t === 'L' && b.t === 'L') { const m = a.pts.concat(b.pts.slice(1)), f = lineFit(m); if (f.dev <= o.lineTol) { prims.splice(i, 1, { t: 'L', pts: m, fit: f }); prims.splice((i + 1) % prims.length, 1); i--; } } }
+      // um círculo inteiro (duas metades com o mesmo centro) vira um só
+      prims.forEach(q => { if (q.t === 'L' && q.fit) snapLine(q.fit, o.snapDeg); });
+      return { prims, cs, p, parts };
+    }
+    return assemble(null, p, cs, parts, o);
+  }
+
+  // Círculos que se repetem em vários pedaços (ex.: o aro cortado pelas listras) viram UM círculo só, exato
+  function globalCircles(all, o) {
+    const tolOf = c => Math.max(o.arcTol * 2, c.R * 0.006 + 1);
+    const fits = (q, c) => { const tol = tolOf(c); let dev = 0; for (const [x, y] of q.pts) { const d = Math.abs(Math.hypot(x - c.c[0], y - c.c[1]) - c.R); if (d > dev) { dev = d; if (dev > tol) return -1; } } return dev; };
+    let pool = all.filter(q => q.pts.length >= 6);
+    const cands = [];
+    for (const q of pool) { if (q.pts.length < 8) continue; const cf = circleFit(q.pts); if (cf && cf.dev <= o.arcTol * 1.2 && cf.R > 6 && cf.R < 4000) cands.push(cf); }
+    // sorteia 3 pedaços e passa um círculo pelos 3 (acha círculos grandes cortados em muitos pedaços)
+    let seed = 12345; const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    const mids = pool.filter(q => q.pts.length >= 6).map(q => q.pts[q.pts.length >> 1]);
+    for (let t = 0; t < 400 && mids.length >= 3; t++) {
+      const A = mids[rnd(mids.length)], B = mids[rnd(mids.length)], C = mids[rnd(mids.length)];
+      const d = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1])); if (Math.abs(d) < 1e-6) continue;
+      const a2 = A[0] ** 2 + A[1] ** 2, b2 = B[0] ** 2 + B[1] ** 2, c2 = C[0] ** 2 + C[1] ** 2;
+      const cx = (a2 * (B[1] - C[1]) + b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / d, cy = (a2 * (C[0] - B[0]) + b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / d, R = Math.hypot(A[0] - cx, A[1] - cy);
+      if (R > 20 && R < 4000) cands.push({ c: [cx, cy], R, dev: 0 });
+    }
+    for (let round = 0; round < 16 && cands.length && pool.length; round++) {
+      let best = null, bestScore = 0, bestIn = null;
+      for (const c of cands) { let score = 0; const ins = []; for (const q of pool) { if (fits(q, c) >= 0) { score += plen(q.pts); ins.push(q); } } if (ins.length >= 2 && score > bestScore) { bestScore = score; best = c; bestIn = ins; } }
+      if (!best || bestScore < 2 * Math.PI * best.R * 0.06 || bestIn.length < 3) break;
+      let cf = best, final = bestIn;
+      for (let it = 0; it < 3; it++) { const nf = circleFit(final.flatMap(q => q.pts)); if (!nf) break; const nin = pool.filter(q => fits(q, nf) >= 0); if (nin.length < final.length) break; cf = nf; final = nin; }
+      if (final.length < 3) break;
+      // reta comprida e bem reta continua reta (a curva do círculo nela seria menor que meio pixel)
+      for (const q of final) { const L = plen(q.pts); if (q.t === 'L' && L > cf.R * 0.5) continue; q.t = 'A'; q.fit = { c: cf.c, R: cf.R, dev: 0 }; }
+      pool = pool.filter(q => !final.includes(q));
+      cands.splice(cands.indexOf(best), 1);
+      // círculos com o mesmo centro (aro: borda de dentro e de fora)
+      const byR = new Map();
+      for (const q of pool) { const rs = q.pts.map(([x, y]) => Math.hypot(x - cf.c[0], y - cf.c[1])), mn = Math.min(...rs), mx = Math.max(...rs); if (mx - mn > tolOf(cf) * 2) continue; const key = Math.round((mn + mx) / 2 / 4); (byR.get(key) || byR.set(key, []).get(key)).push(q); }
+      const keys = [...byR.keys()].sort((a, b) => a - b), used = new Set();
+      for (const k0 of keys) {
+        if (used.has(k0)) continue;
+        const grp = []; for (const k of [k0 - 1, k0, k0 + 1]) if (byR.has(k) && !used.has(k)) { grp.push(...byR.get(k)); used.add(k); }
+        if (grp.length < 3) continue;
+        const R = grp.reduce((a, q) => a + q.pts.reduce((b, [x, y]) => b + Math.hypot(x - cf.c[0], y - cf.c[1]), 0), 0) / grp.reduce((a, q) => a + q.pts.length, 0);
+        if (grp.reduce((a, q) => a + plen(q.pts), 0) < 2 * Math.PI * R * 0.05) continue;
+        let cc = { c: cf.c, R, dev: 0 }, mem = grp.filter(q => fits(q, cc) >= 0);
+        for (let it = 0; it < 3; it++) { // reajusta o centro próprio deste círculo e procura mais pedaços dele
+          const nf = circleFit(mem.flatMap(q => q.pts)); if (!nf) break; const nm = pool.filter(q => fits(q, nf) >= 0); if (nm.length < mem.length) break; cc = { c: nf.c, R: nf.R, dev: 0 }; mem = nm;
+        }
+        for (const q of mem) { const L = plen(q.pts); if (q.t === 'L' && L > cc.R * 0.5) continue; q.t = 'A'; q.fit = cc; }
+        pool = pool.filter(q => !mem.includes(q) && !grp.includes(q));
+      }
+    }
+  }
+
+  function assemble(prims, p, cs, parts, o) {
+    if (prims) {
+      const N = prims.length;
+      if (N >= 2) {
+        // 2) emendas exatas: reta com reta = cruzamento; reta com curva = ponto sobre a reta
+        const J = prims.map((q, i) => {
+          const nx = prims[(i + 1) % N], orig = q.pts[q.pts.length - 1];
+          if (q.t === 'L' && nx.t === 'L') { const X = interLines(q.fit, nx.fit); if (X && Math.hypot(X[0] - orig[0], X[1] - orig[1]) < o.cornerK * 3) return X; return orig; }
+          if (q.t === 'L') return projLine(q.fit, orig);
+          if (nx.t === 'L') return projLine(nx.fit, orig);
+          if (q.t === 'A' && nx.t === 'A') { const r = q.fit, s2 = nx.fit; const pr = (f, P) => { const d = Math.hypot(P[0] - f.c[0], P[1] - f.c[1]) || 1; return [f.c[0] + (P[0] - f.c[0]) * f.R / d, f.c[1] + (P[1] - f.c[1]) * f.R / d]; }; const a = pr(r, orig), b = pr(s2, orig); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+          if (q.t === 'A') { const f = q.fit, d = Math.hypot(orig[0] - f.c[0], orig[1] - f.c[1]) || 1; return [f.c[0] + (orig[0] - f.c[0]) * f.R / d, f.c[1] + (orig[1] - f.c[1]) * f.R / d]; }
+          return orig;
+        });
+        // 3) monta o caminho
+        const segs = [];
+        prims.forEach((q, i) => {
+          const A = J[(i + N - 1) % N], B = J[i];
+          if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.05) return;
+          if (q.t === 'L') segs.push(['L', B]);
+          else if (q.t === 'A') arcBez(q.fit.c, q.fit.R, A, B, q.pts[q.pts.length >> 1], segs);
+          else {
+            const pts = q.pts.slice(); pts[0] = A; pts[pts.length - 1] = B;
+            const prv = prims[(i + N - 1) % N], nxt = prims[(i + 1) % N];
+            const t1 = prv.t === 'L' && !cs.length ? prv.fit.d : tanStart(pts, o.tanK), t2 = tanEnd(pts, o.tanK);
+            const out = []; fitCubic(pts, norm(t1), t2, o.err * o.err, out, 0); for (const c of out) segs.push(['C', c[0], c[1], c[2]]);
+          }
+        });
+        if (segs.length) return { start: J[N - 1], segs };
+      }
+    }
+    const n = p.length;
     const segs = [];
     parts.forEach((pts, i) => {
       if (pts.length < 2) return;
@@ -212,7 +387,9 @@
       for (let i = 0; i < lab.length; i++) { const v = lab[i]; if (v >= 0 && rank[v] >= r) m[i] = 1; }
       const f = gauss(m, w, h, o.sigma);
       const loops = contours(f, w, h).filter(lp => Math.abs(area(lp)) >= o.minArea);
-      const paths = loops.map(lp => fitLoop(resample(lp, o.step), o));
+      const fitted = loops.map(lp => fitLoop(resample(lp, o.step), o));
+      if (o.refine) globalCircles(fitted.filter(x => x.prims).flatMap(x => x.prims), o);
+      const paths = fitted.map(x => (x.prims ? assemble(x.prims, x.p, x.cs, x.parts, o) : x));
       if (paths.length) layers.push({ k, color: pal[k], paths });
       if (o.progress) o.progress(r + 1, order.length);
     });

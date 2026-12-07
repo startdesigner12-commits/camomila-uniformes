@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = { src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
-  const O = { bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: true, bgTol: 18, quality: 4 };
+  const O = { refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: true, bgTol: 18, quality: 4 };
   let worker = null, el = null;
   const $ = s => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,6 +42,7 @@
         <label class="mg-chk"><input type="checkbox" data-o="removeBg" ${O.removeBg ? 'checked' : ''}> Tirar o fundo (fica transparente)</label>
         <label class="mg-chk" data-bgin><input type="checkbox" data-o="bgInside"> Tirar o fundo também de dentro (miolo do A, do O…)</label>
         <div class="mg-grp" data-bgtol><div class="mg-l">Tolerância do fundo <b data-v="bgTol">${O.bgTol}</b></div><input type="range" min="2" max="60" step="1" value="${O.bgTol}" data-o="bgTol"></div>
+        <label class="mg-chk"><input type="checkbox" data-o="refine" ${O.refine ? 'checked' : ''}> ✦ Refinar traços (retas e círculos perfeitos, poucos nós)</label>
         <label class="mg-chk"><input type="checkbox" data-o="corners" ${O.corners ? 'checked' : ''}> Manter cantos retos</label>
         <button class="primary mg-go" data-mg="go" disabled>✦ Melhorar e vetorizar</button>
       </aside>
@@ -160,7 +161,7 @@
     S.w = w; S.h = h; S.up = up;
     // retas só quando são retas mesmo (erro pequeno); curvas aceitam mais desvio = contorno liso
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, refine: O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }

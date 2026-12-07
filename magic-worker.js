@@ -196,6 +196,7 @@ self.onmessage = e => {
       step: 1,
       err: [0, 2.2, 1.5, 1.0, 0.7, 0.45][fid] * Math.max(1, up * 0.4),     // erro máximo das curvas, em px
       lineTol: 0.6 * Math.max(1, up * 0.4),
+      refine: opts.refine !== false, arcTol: 0.9 * Math.max(1, up * 0.45), snapDeg: 2.5, minLine: Math.max(6, Math.round(up * 3)),
       cornerK: Math.max(3, Math.round(up * 1.5)), cornerDeg: opts.corners ? 38 : 55, tanK: Math.max(2, Math.round(up)),
       minArea: Math.max(4, opts.minArea),
       progress: (a, b) => prog(`Vetorizando com precisão… (${a}/${b})`, 66 + Math.round(30 * a / b)),
