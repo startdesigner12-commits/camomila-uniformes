@@ -158,11 +158,11 @@ self.onmessage = e => {
     if (opts.clean > 0) img = T.blur(img, Math.min(5, opts.clean), 28 + opts.clean * 6);
     const d = img.data;
     // Fundo chapado: a cor que domina a borda da imagem. Some em todo lugar (inclusive dentro do "A", do "o"…).
-    let bgc = null;
+    let bgc = null, floodBg = null;
     if (opts.removeBg) {
       prog('Achando o fundo…', 22);
       bgc = borderColor(d, w, h);
-      if (bgc && !opts.bgInside) { removeBackground(d, w, h, opts.bgTol); bgc = null; } // só o fundo de fora (preserva partes da mesma cor dentro da logo)
+      if (bgc && !opts.bgInside) { removeBackground(d, w, h, opts.bgTol); floodBg = bgc; bgc = null; } // só o fundo de fora (preserva partes da mesma cor dentro da logo)
       else if (bgc) { const lim = opts.bgTol * opts.bgTol * 9; for (let p = 0; p < n; p++) { const i = p * 4; if (dist2(d[i], d[i + 1], d[i + 2], bgc[0], bgc[1], bgc[2]) <= lim) d[i + 3] = 0; } }
       else removeBackground(d, w, h, opts.bgTol);
     }
@@ -192,8 +192,20 @@ self.onmessage = e => {
     if (opts.fringe) {
       const refs = pal.concat(bgc ? [bgc] : (opts.removeBg ? [[255, 255, 255]] : []));
       const btw = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2; if (L2 < 3600) return false; const t = ((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1] + (c[2] - a[2]) * ab[2]) / L2; if (t < 0.12 || t > 0.88) return false; return (a[0] + ab[0] * t - c[0]) ** 2 + (a[1] + ab[1] * t - c[1]) ** 2 + (a[2] + ab[2] * t - c[2]) ** 2 < 32 * 32; };
-      const mid = pal.map(c => refs.some(a => a !== c && refs.some(b => b !== c && b !== a && btw(c, a, b))));
+      // tom de passagem, ou tom parecido com o fundo que foi tirado (auréola clara em volta das letras)
+      const mid = pal.map(c => refs.some(a => a !== c && refs.some(b => b !== c && b !== a && btw(c, a, b))) || (floodBg && dist2(c[0], c[1], c[2], floodBg[0], floodBg[1], floodBg[2]) < 9 * 40 * 40));
       if (mid.some(Boolean)) lab = removeFringe(lab, w, h, 0.55 * (opts.up || 1) + 0.3, mid);
+    }
+    if (floodBg) { // ilhas pequenas da cor do fundo, soltas no transparente (auréola/sujeira em volta das letras) → somem
+      const lim = Math.max(40, n * 0.0015), seen = new Uint8Array(n), st = [], px = [];
+      const like = pal.map(c => dist2(c[0], c[1], c[2], floodBg[0], floodBg[1], floodBg[2]) < 9 * 40 * 40);
+      for (let s0 = 0; s0 < n; s0++) {
+        const v = lab[s0]; if (seen[s0] || v < 0 || !like[v]) continue;
+        px.length = 0; let tr = 0, oth = 0; st.push(s0); seen[s0] = 1;
+        while (st.length) { const p = st.pop(); px.push(p); const x = p % w, y = (p / w) | 0;
+          for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) { if (q < 0) { tr++; continue; } const u = lab[q]; if (u === v) { if (!seen[q]) { seen[q] = 1; st.push(q); } } else if (u < 0) tr++; else oth++; } }
+        if (px.length < lim && tr >= oth) for (const p of px) lab[p] = -1;
+      }
     }
     { // tira do conjunto as cores que sumiram
       const used = new Uint8Array(pal.length); for (const v of lab) if (v >= 0) used[v] = 1;

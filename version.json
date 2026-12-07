@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.9",
-  "notes": "Camom Magic: upscale mais fiel (cores exatas, traços finos preservados).",
+  "version": "1.10.0",
+  "notes": "Camom Magic: IA que recupera detalhes no upscale + créditos por pessoa.",
   "releases": [
+    {
+      "version": "1.10.0",
+      "date": "06/12/2026",
+      "changes": [
+        "Camom Magic ① Melhorar: nova opção \"✦ IA: recuperar detalhes\" — uma inteligência artificial (roda na placa de vídeo do PC) recupera traços e detalhes da imagem pequena sem redesenhar.",
+        "Créditos: cada pessoa tem 100 créditos. Cada vetorização salva custa de 5 a 15, conforme a complexidade. Salvar a mesma em outro formato não cobra de novo.",
+        "Quando acabam os créditos, aparece \"SOLICITE AO ADM CADU MAIS CRÉDITOS\". O administrador tem créditos ilimitados e adiciona mais em \"🪙 Créditos da equipe\".",
+        "Vetorizar com fundo removido: some a auréola branca e as sujeirinhas em volta das letras."
+      ]
+    },
     {
       "version": "1.9.9",
       "date": "06/12/2026",
@@ -367,7 +377,7 @@
     },
     {
       "path": "app.css",
-      "size": 46124
+      "size": 47477
     },
     {
       "path": "app.js",
@@ -395,7 +405,7 @@
     },
     {
       "path": "index.html",
-      "size": 11005
+      "size": 11042
     },
     {
       "path": "manifest.webmanifest",
@@ -419,7 +429,7 @@
     },
     {
       "path": "updates.js",
-      "size": 13817
+      "size": 13818
     },
     {
       "path": "assets/icon-180.png",
@@ -447,11 +457,11 @@
     },
     {
       "path": "magic.js",
-      "size": 36703
+      "size": 43710
     },
     {
       "path": "magic-worker.js",
-      "size": 15234
+      "size": 16413
     },
     {
       "path": "vendor/imagetracer.js",
@@ -460,7 +470,15 @@
     {
       "path": "magic-engine.js",
       "size": 28555
+    },
+    {
+      "path": "magic-ai.js",
+      "size": 7548
+    },
+    {
+      "path": "vendor/esrgan-x4.bin",
+      "size": 4855680
     }
   ],
-  "bytes": 1089437
+  "bytes": 5962242
 }

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = { step: 'up', upMode: 'logo', upScale: 4, upSharp: 2, upURL: '', upCanvas: null, src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
-  const O = { lines: 2, refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 4, corners: false, removeBg: false, bgTol: 18, quality: 4 };
+  const O = { ai: true, lines: 2, refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 4, corners: false, removeBg: false, bgTol: 18, quality: 4 };
   let worker = null, el = null;
   const $ = s => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -30,13 +30,14 @@
     el = target;
     if (el.dataset.built) return;
     el.dataset.built = '1';
-    el.innerHTML = `<div class="heading"><div><h1><span class="mg-star">✦</span> Camom Magic</h1><div class="muted">① Melhora a imagem em baixa qualidade (upscale) · ② vetoriza e salva em .AI para o Corel.</div></div></div>
+    el.innerHTML = `<div class="heading"><div><h1><span class="mg-star">✦</span> Camom Magic <span class="mg-cred" data-cred title="Seus créditos de vetorização"></span></h1><div class="muted">① Melhora a imagem em baixa qualidade (upscale) · ② vetoriza e salva em .AI para o Corel.</div></div><button class="small" data-mg="credadm" hidden>🪙 Créditos da equipe</button></div>
     <div class="mg-steps"><div class="viewsw" role="group"><button data-step="up" class="sel">① Melhorar imagem (Upscale)</button><button data-step="vec">② Vetorizar</button></div><button data-mg="new" class="small" hidden>↺ Nova imagem</button></div>
     <div class="mg">
       <aside class="mg-side card">
         <label class="mg-drop" data-drop><input type="file" accept="image/*" data-mg="file" hidden><span class="mg-drop-ic">⇪</span><b>Abrir imagem</b><small>ou arraste aqui · ou Ctrl+V</small></label>
         <div data-sec="up" class="mg-sec">
           <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button></div><small data-upmode-hint>Bordas redesenhadas: fica nítido em qualquer tamanho.</small></div>
+          <label class="mg-chk mg-ai" data-aiopt><input type="checkbox" data-ai checked> <span>✦ IA: recuperar detalhes <small class="muted">— redesenha bordas e traços finos sem mudar o desenho (recomendado)</small></span></label>
           <div class="mg-grp"><div class="mg-l">Ampliar</div><div class="viewsw mg-mini" role="group"><button data-upscale="2">2×</button><button data-upscale="4" class="sel">4×</button><button data-upscale="8">8×</button></div></div>
           <div class="mg-grp" data-upsharp-grp hidden><div class="mg-l">Nitidez <b data-v="upSharp">2</b></div><input type="range" min="0" max="4" step="1" value="2" data-upsharp></div>
         </div>
@@ -74,7 +75,7 @@
         <div class="mg-out" data-out hidden>
           <button class="primary" data-save="ai">💾 Salvar .AI (Corel / Illustrator)</button>
           <button data-save="eps">.EPS</button><button data-save="pdf">.PDF</button><button data-save="svg">.SVG</button><button data-save="png">.PNG grande</button>
-          <small class="muted" data-stats></small>
+          <small class="mg-costtag" data-cost></small><small class="muted" data-stats></small>
         </div>
       </section>
     </div>`;
@@ -106,6 +107,8 @@
     el.querySelector('[data-upsharp]').oninput = e => { S.upSharp = Number(e.target.value); el.querySelector('[data-v=upSharp]').textContent = S.upSharp; };
     el.querySelector('[data-upsharp]').onchange = () => { if (S.src) makeUpscale(); };
     el.querySelectorAll('[data-upsave]').forEach(b => b.onclick = () => saveUp(b.dataset.upsave));
+    el.querySelector('[data-ai]').onchange = e => { O.ai = e.target.checked; S.result = null; if (S.src) run(); };
+    if (!navigator.gpu) { O.ai = false; const box = el.querySelector('[data-aiopt]'); box.querySelector('input').checked = false; box.querySelector('input').disabled = true; box.querySelector('small').textContent = '— indisponível neste aparelho (precisa de placa de vídeo com WebGPU).'; }
     el.querySelector('[data-mg=tovec]').onclick = () => toVector();
     el.querySelector('[data-mg=new]').onclick = () => reset();
     setStep('up');
@@ -122,7 +125,7 @@
       if (S.srcURL) URL.revokeObjectURL(S.srcURL);
       S.src = img; S.srcURL = url; S.result = null; S.palette = null; S.view = 'split';
       el.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('sel', x.dataset.view === 'split'));
-      el.querySelector('[data-mg=go]').disabled = false; el.querySelector('[data-mg=new]').hidden = false; S.upURL = ''; S.upCanvas = null;
+      el.querySelector('[data-mg=go]').disabled = false; el.querySelector('[data-mg=new]').hidden = false; S.upURL = ''; S.upCanvas = null; S.aiCanvas = null;
       // sugere a quantidade de cores olhando a imagem
       O.bgInside = !borderIsWhite(img); const bi = el.querySelector('[data-o=bgInside]'); if (bi) bi.checked = O.bgInside;
       O.colors = guessColors(img); const r = el.querySelector('[data-o=colors]'); r.value = O.colors; el.querySelector('[data-v=colors]').textContent = O.colors;
@@ -171,11 +174,28 @@
   }
 
   // Amplia com suavização e manda para o motor.
-  function run() {
+  function ensureAI() {
+    if (!O.ai || S.aiCanvas || !window.CamomAI || S.aiOff) return Promise.resolve();
+    if (!S.aiPromise) S.aiPromise = doAI().finally(() => { S.aiPromise = null; });
+    return S.aiPromise;
+  }
+  async function doAI() {
+    S.busy = true; setBusy('✦ IA recuperando os detalhes… 0%', 2);
+    try {
+      let src = S.src; const long = Math.max(src.width, src.height);
+      if (long > 1200) { const f = 1200 / long, t = document.createElement('canvas'); t.width = Math.round(src.width * f); t.height = Math.round(src.height * f); const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(src, 0, 0, t.width, t.height); src = t; }
+      const t0 = performance.now();
+      S.aiCanvas = await window.CamomAI.upscale(src, f => setBusy(`✦ IA recuperando os detalhes… ${Math.round(f * 100)}%`, 2 + f * 60));
+      S.aiMs = performance.now() - t0;
+    } catch (e) { S.aiOff = true; toast('A IA não rodou neste aparelho (' + e.message + '). Usei o modo normal.'); const box = el.querySelector('[data-aiopt]'); if (box) box.querySelector('small').textContent = 'Indisponível neste aparelho.'; }
+    S.busy = false;
+  }
+  async function run() {
     if (!S.src) return;
+    await ensureAI();
     if (S.step === 'up' && S.upMode === 'foto') { makeUpscale(); return; }
-    const img = S.src, long = Math.max(img.width, img.height);
-    const up = Math.max(1, Math.min(O.quality, 2600 / long)), w = Math.round(img.width * up), h = Math.round(img.height * up);
+    const img = (O.ai && S.aiCanvas) ? S.aiCanvas : S.src, long = Math.max(img.width, img.height);
+    const up = Math.min(O.quality, 2600 / long), w = Math.round(img.width * up), h = Math.round(img.height * up);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     // amplia em etapas (2× por vez) para as bordas ficarem mais limpas
@@ -221,6 +241,7 @@
     paintStage(); paintPalette();
     const nPaths = td.layers.reduce((a, l) => a + l.paths.length, 0), nCurves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0);
     el.querySelector('[data-out]').hidden = S.step !== 'vec';
+    S.paid = S.paid === td ? td : null; setTimeout(paintCredits, 0);
     el.querySelector('[data-stats]').textContent = `${td.layers.length} cores · ${nPaths} contornos · ${nCurves} curvas · ${(S.ms / 1000).toFixed(1)}s`;
   }
 
@@ -271,6 +292,46 @@
     p.querySelectorAll('[data-swrm]').forEach(b => b.onclick = () => { S.palette.splice(Number(b.dataset.swrm), 1); O.colors = S.palette.length; el.querySelector('[data-o=colors]').value = O.colors; el.querySelector('[data-v=colors]').textContent = O.colors; run(); });
   }
 
+  // ---------- Créditos (100 por pessoa; 5 a 15 por vetorização; o ADM libera mais) ----------
+  const me = () => (window.MM_SESSION || {}).username || 'local';
+  const isAdmin = () => (window.MM_SESSION || {}).role === 'admin';
+  const credKey = u => 'cm-credits-' + String(u).toLowerCase();
+  function credOf(u) { try { const v = JSON.parse(localStorage.getItem(credKey(u)) || 'null'); if (v && typeof v.balance === 'number') return v; } catch (_) {} return { balance: 100, used: 0, log: [] }; }
+  function credSave(u, v) { v.log = (v.log || []).slice(-40); localStorage.setItem(credKey(u), JSON.stringify(v)); }
+  // custo pela complexidade: quantidade de curvas e de cores
+  function costOf(td) { const curves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0); const k = curves + td.layers.length * 150; return k <= 700 ? 5 : k <= 2500 ? 10 : 15; }
+  function paintCredits() {
+    const b = el && el.querySelector('[data-cred]'); if (!b) return;
+    b.textContent = isAdmin() ? '🪙 ∞' : `🪙 ${credOf(me()).balance}`;
+    b.classList.toggle('low', !isAdmin() && credOf(me()).balance < 15);
+    const cs = el.querySelector('[data-cost]'); if (cs && S.result) { const c = costOf(S.result); cs.textContent = S.paid === S.result ? 'já pago' : `custa ${c} créditos`; }
+  }
+  async function charge(td) {
+    if (isAdmin() || S.paid === td) return true; // outro formato do mesmo vetor não cobra de novo
+    const u = me(), v = credOf(u), c = costOf(td);
+    if (v.balance < c) { blocked(v.balance, c); return false; }
+    v.balance -= c; v.used = (v.used || 0) + c; (v.log = v.log || []).push({ t: new Date().toISOString(), d: -c, what: S.name });
+    credSave(u, v); S.paid = td; paintCredits(); toast(`🪙 −${c} créditos · saldo ${v.balance}`);
+    return true;
+  }
+  function blocked(bal, c) {
+    const d = document.createElement('div'); d.className = 'mg-block';
+    d.innerHTML = `<div class="mg-block-card"><div class="mg-block-ic">🪙</div><h2>Créditos insuficientes</h2><p>Esta vetorização custa <b>${c}</b> créditos e você tem <b>${bal}</b>.</p><p class="mg-block-msg">SOLICITE AO ADM CADU MAIS CRÉDITOS</p><button class="primary">Entendi</button></div>`;
+    d.querySelector('button').onclick = () => d.remove(); document.body.append(d);
+  }
+  async function creditsAdmin() {
+    if (!isAdmin()) return;
+    let users = [];
+    try { const supa = window.mmSupabase && window.mmSupabase(); if (supa) { const { data } = await supa.from('malharia_members').select('username,full_name,role'); users = (data || []).filter(u => u.role !== 'admin'); } } catch (_) {}
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('cm-credits-')) { const u = k.slice(11); if (!users.some(x => x.username === u)) users.push({ username: u, full_name: u }); } }
+    const d = document.createElement('div'); d.className = 'mg-block';
+    const row = u => { const v = credOf(u.username); return `<div class="mg-crow" data-u="${esc(u.username)}"><div><b>${esc(u.full_name || u.username)}</b><small>usuário: ${esc(u.username)} · usou ${v.used || 0}</small></div><span class="mg-cbal">🪙 ${v.balance}</span><div class="mg-cbtn"><button data-add="10">+10</button><button data-add="50">+50</button><button data-add="100">+100</button><button data-add="-10" title="Tirar 10">−10</button></div></div>`; };
+    d.innerHTML = `<div class="mg-block-card wide"><h2>🪙 Créditos da equipe</h2><p class="muted">Cada pessoa começa com 100. Cada vetorização salva gasta de 5 a 15, conforme a complexidade. Você decide se libera mais.</p><div class="mg-clist">${users.length ? users.map(row).join('') : '<p class="muted">Nenhum funcionário ainda.</p>'}</div><button class="primary" data-close>Fechar</button></div>`;
+    d.querySelector('[data-close]').onclick = () => d.remove();
+    d.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const r = b.closest('[data-u]'), u = r.dataset.u, v = credOf(u), n = Number(b.dataset.add); v.balance = Math.max(0, v.balance + n); (v.log = v.log || []).push({ t: new Date().toISOString(), d: n, what: 'ADM' }); credSave(u, v); r.querySelector('.mg-cbal').textContent = `🪙 ${v.balance}`; toast(`${n > 0 ? '+' : ''}${n} créditos para ${u}`); });
+    document.body.append(d);
+  }
+
   // ---------- ① Melhorar imagem (upscale) ----------
   function setStep(st) {
     if (S.step !== st) { S.result = null; S.svg = ''; S.forStep = st; }
@@ -287,10 +348,13 @@
   }
   function reset() {
     if (S.srcURL) URL.revokeObjectURL(S.srcURL);
-    Object.assign(S, { src: null, srcURL: '', result: null, palette: null, svg: '', clean: null, upURL: '', upCanvas: null, view: 'split' });
+    Object.assign(S, { aiCanvas: null, aiOff: false, src: null, srcURL: '', result: null, palette: null, svg: '', clean: null, upURL: '', upCanvas: null, view: 'split' });
     el.querySelector('[data-stage]').innerHTML = '<div class="mg-empty">Abra uma logo para começar ✦</div>';
     el.querySelector('[data-pal]').innerHTML = ''; el.querySelector('[data-mg=go]').disabled = true; el.querySelector('[data-mg=new]').hidden = true;
     setStep('up');
+    el.querySelector('[data-mg=credadm]').hidden = !isAdmin();
+    el.querySelector('[data-mg=credadm]').onclick = () => creditsAdmin();
+    paintCredits();
   }
   async function makeUpscale() {
     if (!S.src) return;
@@ -307,18 +371,21 @@
         const vi = new Image(); vi.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString(S.result, true)); await vi.decode();
         g.drawImage(vi, 0, 0, W, H);
       } else {
-        // foto: amplia em etapas e realça a nitidez
+        // foto: com IA usa a imagem refeita por ela; sem IA amplia em etapas e realça a nitidez
+        if (O.ai && S.aiCanvas) { g.imageSmoothingQuality = 'high'; g.drawImage(S.aiCanvas, 0, 0, W, H); if (O.removeBg) knockBg(g, W, H); }
+        else {
         let cur = img, cw = img.width, ch = img.height;
         while (cw * 2 <= W) { const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch * 2; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cur, 0, 0, t.width, t.height); cur = t; cw = t.width; ch = t.height; }
         g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, W, H);
         if (S.upSharp > 0) sharpen(c, g, S.upSharp, k);
         if (O.removeBg) knockBg(g, W, H);
+        }
       }
       S.upCanvas = c;
       const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (S.upURL) URL.revokeObjectURL(S.upURL); S.upURL = URL.createObjectURL(blob);
       setBusy(''); paintStage();
       el.querySelector('[data-upout]').hidden = S.step !== 'up';
-      el.querySelector('[data-upstats]').textContent = `${img.width}×${img.height} → ${W}×${H} px`;
+      el.querySelector('[data-upstats]').textContent = `${img.width}×${img.height} → ${W}×${H} px${O.ai && S.aiCanvas ? ` · ✦ IA (${((S.aiMs || 0) / 1000).toFixed(1)}s)` : ''}`;
     } catch (e) { setBusy(''); toast('Não consegui melhorar: ' + e.message); }
   }
   // cor do fundo chapado (moldura) ou null
@@ -424,6 +491,7 @@
   const b64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
   async function save(kind) {
     const td = S.result; if (!td) return;
+    if (!(await charge(td))) return;
     const types = { ai: ['application/illustrator', 'Adobe Illustrator (.ai)'], eps: ['application/postscript', 'EPS'], pdf: ['application/pdf', 'PDF'], svg: ['image/svg+xml', 'SVG'], png: ['image/png', 'PNG'] };
     try {
       const blob = kind === 'svg' ? new Blob([svgString(td, true)], { type: 'image/svg+xml' }) : kind === 'eps' ? epsBlob(td) : kind === 'png' ? await pngBlob(td) : await pdfBlob(td, kind === 'ai');
