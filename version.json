@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.8",
-  "notes": "Camom Magic: passo ① Melhorar imagem (upscale) com salvar PNG/JPG, antes de vetorizar.",
+  "version": "1.9.9",
+  "notes": "Camom Magic: upscale mais fiel (cores exatas, traços finos preservados).",
   "releases": [
+    {
+      "version": "1.9.9",
+      "date": "06/12/2026",
+      "changes": [
+        "Camom Magic ① Melhorar: o contorno segue o desenho de perto (não simplifica nem muda traços).",
+        "Cores saem exatas (o rosa continua o mesmo rosa, sem escurecer).",
+        "Novo ajuste \"Recuperar traços finos\": realça linhas finas borradas (veios, contornos internos) para não sumirem.",
+        "Traços finos de um tom só não são mais apagados como se fossem sujeira."
+      ]
+    },
     {
       "version": "1.9.8",
       "date": "06/12/2026",
@@ -437,11 +447,11 @@
     },
     {
       "path": "magic.js",
-      "size": 35575
+      "size": 36703
     },
     {
       "path": "magic-worker.js",
-      "size": 13155
+      "size": 15234
     },
     {
       "path": "vendor/imagetracer.js",
@@ -452,5 +462,5 @@
       "size": 28555
     }
   ],
-  "bytes": 1086230
+  "bytes": 1089437
 }

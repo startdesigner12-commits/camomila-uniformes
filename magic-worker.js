@@ -67,11 +67,13 @@ function quantize(d, n, k) {
 }
 
 // Pinta cada pixel com a cor mais próxima do conjunto e devolve o índice de cada pixel (-1 = transparente).
-function mapToPalette(d, n, pal) {
+function mapToPalette(d, n, pal, wDark) {
+  // a cor mais escura (normalmente as linhas) ganha um pouco de peso: traço fino não some
+  let dark = -1; if (wDark) { let lm = Infinity; pal.forEach((c, j) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; if (l < lm) { lm = l; dark = j; } }); }
   const lab = new Int16Array(n);
   for (let p = 0; p < n; p++) {
     const i = p * 4; if (d[i + 3] < 128) { lab[p] = -1; continue; }
-    let bi = 0, bv = Infinity; for (let j = 0; j < pal.length; j++) { const c = pal[j], v = dist2(d[i], d[i + 1], d[i + 2], c[0], c[1], c[2]); if (v < bv) { bv = v; bi = j; } }
+    let bi = 0, bv = Infinity; for (let j = 0; j < pal.length; j++) { const c = pal[j]; let v = dist2(d[i], d[i + 1], d[i + 2], c[0], c[1], c[2]); if (j === dark) v *= wDark; if (v < bv) { bv = v; bi = j; } }
     lab[p] = bi;
   }
   return lab;
@@ -111,7 +113,7 @@ function despeckle(lab, w, h, minArea) {
 
 // Tira as "faixas de borda": pedaços finos de um tom misturado (serrilhado/JPG) entre duas cores ou em volta
 // da logo. Olha cada pedaço separado: se for fino demais para ser desenho, vira a cor vizinha (ou fundo).
-function removeFringe(lab, w, h, thin) {
+function removeFringe(lab, w, h, thin, mid) {
   const n = lab.length, comp = new Int32Array(n).fill(-1), st = [], fr = new Uint8Array(n);
   let id = 0;
   for (let s0 = 0; s0 < n; s0++) {
@@ -123,7 +125,8 @@ function removeFringe(lab, w, h, thin) {
       for (const q of nb) { if (q < 0) { edge = true; continue; } if (lab[q] !== v) { edge = true; continue; } if (comp[q] < 0) { comp[q] = id; st.push(q); } }
       if (edge) per++;
     }
-    if (px.length / Math.max(1, per) < thin) for (const p of px) fr[p] = 1;
+    // só tira se for um tom "de passagem" (meio-termo entre duas cores); traço fino de verdade fica
+    if (mid[v] && px.length / Math.max(1, per) < thin) for (const p of px) fr[p] = 1;
     id++;
   }
   let out = lab;
@@ -176,10 +179,22 @@ self.onmessage = e => {
     if (!(opts.palette && opts.palette.length)) { // junta cores quase iguais (dois tons do mesmo vermelho, por exemplo)
       const out = []; for (const c of pal) { if (!out.some(o => dist2(o[0], o[1], o[2], c[0], c[1], c[2]) < 9 * 28 * 28)) out.push(c); } pal = out;
     }
-    let lab = mapToPalette(d, n, bgc ? pal.concat([bgc]) : pal);
+    // com fundo chapado, as linhas finas da cor do fundo (veios, contornos internos) ganham um pouco de peso para não sumirem
+    let lab = mapToPalette(d, n, bgc ? pal.concat([bgc]) : pal, pal.length + (bgc ? 1 : 0) >= 2 ? Math.max(0.55, 1 - 0.1 * (opts.lines || 0)) : 0);
+    // cor exata de cada parte = o tom que mais aparece nela (a média escurece por causa das bordas borradas)
+    if (!(opts.palette && opts.palette.length)) {
+      const K = pal.length + (bgc ? 1 : 0), bins = Array.from({ length: K }, () => new Map());
+      for (let p = 0; p < n; p += 2) { const v = lab[p]; if (v < 0) continue; const i = p * 4, k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3), m = bins[v], e = m.get(k); if (e) { e[0] += d[i]; e[1] += d[i + 1]; e[2] += d[i + 2]; e[3]++; } else m.set(k, [d[i], d[i + 1], d[i + 2], 1]); }
+      for (let v = 0; v < pal.length; v++) { let best = null; bins[v].forEach(e => { if (!best || e[3] > best[3]) best = e; }); if (best && best[3] > 20) pal[v] = snap([best[0] / best[3], best[1] / best[3], best[2] / best[3]].map(Math.round)); }
+    }
     if (bgc) { const B = pal.length; for (let p = 0; p < n; p++) if (lab[p] === B) lab[p] = -1; }
     prog('Alisando os traços…', 52);
-    if (opts.fringe) lab = removeFringe(lab, w, h, 0.55 * (opts.up || 1) + 0.3);
+    if (opts.fringe) {
+      const refs = pal.concat(bgc ? [bgc] : (opts.removeBg ? [[255, 255, 255]] : []));
+      const btw = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2; if (L2 < 3600) return false; const t = ((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1] + (c[2] - a[2]) * ab[2]) / L2; if (t < 0.12 || t > 0.88) return false; return (a[0] + ab[0] * t - c[0]) ** 2 + (a[1] + ab[1] * t - c[1]) ** 2 + (a[2] + ab[2] * t - c[2]) ** 2 < 32 * 32; };
+      const mid = pal.map(c => refs.some(a => a !== c && refs.some(b => b !== c && b !== a && btw(c, a, b))));
+      if (mid.some(Boolean)) lab = removeFringe(lab, w, h, 0.55 * (opts.up || 1) + 0.3, mid);
+    }
     { // tira do conjunto as cores que sumiram
       const used = new Uint8Array(pal.length); for (const v of lab) if (v >= 0) used[v] = 1;
       if (used.some(u => !u)) { const map = new Int16Array(pal.length).fill(-1); let k = 0; pal.forEach((_, i) => { if (used[i]) map[i] = k++; }); lab = lab.map(v => (v < 0 ? -1 : map[v])); pal = pal.filter((_, i) => used[i]); }
@@ -192,7 +207,7 @@ self.onmessage = e => {
     prog('Vetorizando com precisão…', 66);
     const up = opts.up || 1, fid = opts.fidelity || 3;
     const layers = self.CamomEngine.vectorize(lab, w, h, pal, {
-      sigma: [0, 1.6, 1.25, 1.0, 0.8, 0.6][fid] * Math.max(1, up * 0.45),   // alisa só o degrau do pixel
+      sigma: [0, 1.4, 1.05, 0.8, 0.65, 0.5][fid] * Math.max(1, up * 0.45),   // alisa só o degrau do pixel
       step: 1,
       err: [0, 2.2, 1.5, 1.0, 0.7, 0.45][fid] * Math.max(1, up * 0.4),     // erro máximo das curvas, em px
       lineTol: 0.6 * Math.max(1, up * 0.4),

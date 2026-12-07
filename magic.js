@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const S = { step: 'up', upMode: 'logo', upScale: 4, upSharp: 2, upURL: '', upCanvas: null, src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
-  const O = { refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: false, bgTol: 18, quality: 4 };
+  const O = { lines: 2, refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 4, corners: false, removeBg: false, bgTol: 18, quality: 4 };
   let worker = null, el = null;
   const $ = s => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -44,6 +44,7 @@
         <div class="mg-grp"><div class="mg-l">Cores <b data-v="colors">${O.colors}</b></div><input type="range" min="1" max="16" step="1" value="${O.colors}" data-o="colors"><small>Quantas cores a logo tem (sem contar o fundo).</small></div>
         <div class="mg-grp"><div class="mg-l">Fidelidade aos traços <b data-v="fidelity">${O.fidelity}</b></div><input type="range" min="1" max="5" step="1" value="${O.fidelity}" data-o="fidelity"><small>1 = mais liso · 5 = segue cada detalhe.</small></div>
         <div class="mg-grp"><div class="mg-l">Limpar ruído / JPG <b data-v="clean">${O.clean}</b></div><input type="range" min="0" max="4" step="1" value="${O.clean}" data-o="clean"></div>
+        <div class="mg-grp"><div class="mg-l">Recuperar traços finos <b data-v="lines">${O.lines}</b></div><input type="range" min="0" max="4" step="1" value="${O.lines}" data-o="lines"><small>Realça linhas finas borradas (veios, contornos internos).</small></div>
         <div class="mg-grp"><div class="mg-l">Alisar contornos <b data-v="smooth">${O.smooth}</b></div><input type="range" min="0" max="3" step="1" value="${O.smooth}" data-o="smooth"></div>
         <div class="mg-grp"><div class="mg-l">Ignorar manchinhas até <b data-v="minArea">${O.minArea}</b> px</div><input type="range" min="0" max="120" step="2" value="${O.minArea}" data-o="minArea"></div>
         <div class="mg-grp"><div class="mg-l">Ampliar antes de vetorizar <b data-v="quality">${O.quality}×</b></div><input type="range" min="1" max="4" step="1" value="${O.quality}" data-o="quality"><small>Mais = curvas mais suaves (demora um pouco mais).</small></div>
@@ -181,13 +182,17 @@
     let cur = img, cw = img.width, ch = img.height;
     while (cw * 2 < w) { const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch * 2; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cur, 0, 0, t.width, t.height); cur = t; cw = t.width; ch = t.height; }
     // desfoque leve proporcional à ampliação: some o "degrau" dos pixels e o contorno vira curva lisa
-    if (O.clean > 0) g.filter = `blur(${(up * (0.15 + O.clean * 0.13)).toFixed(2)}px)`;
+    if (O.clean > 0) g.filter = `blur(${(up * (0.12 + O.clean * 0.1)).toFixed(2)}px)`;
     g.drawImage(cur, 0, 0, w, h); g.filter = 'none';
+    // recupera traços finos borrados (realce de contraste nas bordas) antes de separar as cores
+    if (O.lines > 0) { const c2 = c; const src = g.getImageData(0, 0, w, h), b = document.createElement('canvas'); b.width = w; b.height = h; const bg = b.getContext('2d'); bg.filter = `blur(${Math.max(1, up * 1.1).toFixed(2)}px)`; bg.drawImage(c2, 0, 0); const bl = bg.getImageData(0, 0, w, h).data, dd = src.data, a = O.lines * 0.55; for (let i = 0; i < dd.length; i += 4) for (let j = 0; j < 3; j++) dd[i + j] = dd[i + j] + a * (dd[i + j] - bl[i + j]); g.putImageData(src, 0, 0); }
     const data = g.getImageData(0, 0, w, h);
     S.w = w; S.h = h; S.up = up;
     // retas só quando são retas mesmo (erro pequeno); curvas aceitam mais desvio = contorno liso
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, refine: O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
+    // no passo ① (melhorar) o contorno segue o desenho bem de perto: nada de simplificar, só tirar o serrilhado
+    const upMode = S.step === 'up';
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }
@@ -268,6 +273,7 @@
 
   // ---------- ① Melhorar imagem (upscale) ----------
   function setStep(st) {
+    if (S.step !== st) { S.result = null; S.svg = ''; S.forStep = st; }
     S.step = st;
     el.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('sel', b.dataset.step === st));
     el.querySelector('[data-sec=up]').hidden = st !== 'up';
