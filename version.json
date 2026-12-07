@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.10.0",
-  "notes": "Camom Magic: IA que recupera detalhes no upscale + créditos por pessoa.",
+  "version": "1.10.1",
+  "notes": "Créditos do Camom Magic: só o programador (Cadu) libera.",
   "releases": [
+    {
+      "version": "1.10.1",
+      "date": "07/12/2026",
+      "changes": [
+        "Créditos do Camom Magic: só o programador (Cadu) tem crédito ilimitado e libera créditos. A administradora também usa os 100 créditos como todo mundo."
+      ]
+    },
     {
       "version": "1.10.0",
       "date": "06/12/2026",
@@ -373,7 +380,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3335
+      "size": 3466
     },
     {
       "path": "app.css",
@@ -457,7 +464,7 @@
     },
     {
       "path": "magic.js",
-      "size": 43710
+      "size": 44141
     },
     {
       "path": "magic-worker.js",
@@ -480,5 +487,5 @@
       "size": 4855680
     }
   ],
-  "bytes": 5962242
+  "bytes": 5962804
 }

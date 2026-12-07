@@ -2,6 +2,7 @@
 // Para criar o app de outro cliente, copie o projeto e troque só este arquivo, config.js e a pasta assets/.
 window.APP_CONFIG = {
   // Identificação
+  developers: ['cadu'],             // programador (START DESIGN): crédito ilimitado no Camom Magic e único que libera créditos
   name: 'CAMOMILA UNIFORMES',
   shortName: 'Camomila',
   workspace: 'camomila',             // espaço da Camomila no banco de dados

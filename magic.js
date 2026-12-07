@@ -28,7 +28,7 @@
   // ---------- Tela ----------
   function render(target) {
     el = target;
-    if (el.dataset.built) return;
+    if (el.dataset.built) { initCred(); return; }
     el.dataset.built = '1';
     el.innerHTML = `<div class="heading"><div><h1><span class="mg-star">✦</span> Camom Magic <span class="mg-cred" data-cred title="Seus créditos de vetorização"></span></h1><div class="muted">① Melhora a imagem em baixa qualidade (upscale) · ② vetoriza e salva em .AI para o Corel.</div></div><button class="small" data-mg="credadm" hidden>🪙 Créditos da equipe</button></div>
     <div class="mg-steps"><div class="viewsw" role="group"><button data-step="up" class="sel">① Melhorar imagem (Upscale)</button><button data-step="vec">② Vetorizar</button></div><button data-mg="new" class="small" hidden>↺ Nova imagem</button></div>
@@ -112,6 +112,7 @@
     el.querySelector('[data-mg=tovec]').onclick = () => toVector();
     el.querySelector('[data-mg=new]').onclick = () => reset();
     setStep('up');
+    initCred();
     el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; el.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('sel', x === b)); paintStage(); });
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = b.dataset.z; S.zoom = z === 'fit' ? 1 : Math.max(0.5, Math.min(8, S.zoom * (z === '+' ? 1.5 : 1 / 1.5))); applyZoom(); });
     el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => save(b.dataset.save));
@@ -294,20 +295,25 @@
 
   // ---------- Créditos (100 por pessoa; 5 a 15 por vetorização; o ADM libera mais) ----------
   const me = () => (window.MM_SESSION || {}).username || 'local';
-  const isAdmin = () => (window.MM_SESSION || {}).role === 'admin';
+  // só o programador (Cadu) tem crédito ilimitado e libera créditos; a lista fica em app-config.js › developers
+  const isDev = () => ((window.APP_CONFIG || {}).developers || ['cadu']).map(x => String(x).toLowerCase()).includes(String(me()).toLowerCase());
   const credKey = u => 'cm-credits-' + String(u).toLowerCase();
   function credOf(u) { try { const v = JSON.parse(localStorage.getItem(credKey(u)) || 'null'); if (v && typeof v.balance === 'number') return v; } catch (_) {} return { balance: 100, used: 0, log: [] }; }
   function credSave(u, v) { v.log = (v.log || []).slice(-40); localStorage.setItem(credKey(u), JSON.stringify(v)); }
   // custo pela complexidade: quantidade de curvas e de cores
   function costOf(td) { const curves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0); const k = curves + td.layers.length * 150; return k <= 700 ? 5 : k <= 2500 ? 10 : 15; }
+  function initCred() { // roda sempre que a aba abre (troca de usuário também)
+    const b = el && el.querySelector('[data-mg=credadm]'); if (!b) return;
+    b.hidden = !isDev(); b.onclick = () => creditsAdmin(); paintCredits();
+  }
   function paintCredits() {
     const b = el && el.querySelector('[data-cred]'); if (!b) return;
-    b.textContent = isAdmin() ? '🪙 ∞' : `🪙 ${credOf(me()).balance}`;
-    b.classList.toggle('low', !isAdmin() && credOf(me()).balance < 15);
+    b.textContent = isDev() ? '🪙 ∞' : `🪙 ${credOf(me()).balance}`;
+    b.classList.toggle('low', !isDev() && credOf(me()).balance < 15);
     const cs = el.querySelector('[data-cost]'); if (cs && S.result) { const c = costOf(S.result); cs.textContent = S.paid === S.result ? 'já pago' : `custa ${c} créditos`; }
   }
   async function charge(td) {
-    if (isAdmin() || S.paid === td) return true; // outro formato do mesmo vetor não cobra de novo
+    if (isDev() || S.paid === td) return true; // outro formato do mesmo vetor não cobra de novo
     const u = me(), v = credOf(u), c = costOf(td);
     if (v.balance < c) { blocked(v.balance, c); return false; }
     v.balance -= c; v.used = (v.used || 0) + c; (v.log = v.log || []).push({ t: new Date().toISOString(), d: -c, what: S.name });
@@ -320,13 +326,13 @@
     d.querySelector('button').onclick = () => d.remove(); document.body.append(d);
   }
   async function creditsAdmin() {
-    if (!isAdmin()) return;
+    if (!isDev()) return;
     let users = [];
-    try { const supa = window.mmSupabase && window.mmSupabase(); if (supa) { const { data } = await supa.from('malharia_members').select('username,full_name,role'); users = (data || []).filter(u => u.role !== 'admin'); } } catch (_) {}
+    try { const supa = window.mmSupabase && window.mmSupabase(); if (supa) { const { data } = await supa.from('malharia_members').select('username,full_name,role'); users = (data || []).filter(u => !((window.APP_CONFIG || {}).developers || ['cadu']).map(x => String(x).toLowerCase()).includes(String(u.username).toLowerCase())); } } catch (_) {}
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('cm-credits-')) { const u = k.slice(11); if (!users.some(x => x.username === u)) users.push({ username: u, full_name: u }); } }
     const d = document.createElement('div'); d.className = 'mg-block';
     const row = u => { const v = credOf(u.username); return `<div class="mg-crow" data-u="${esc(u.username)}"><div><b>${esc(u.full_name || u.username)}</b><small>usuário: ${esc(u.username)} · usou ${v.used || 0}</small></div><span class="mg-cbal">🪙 ${v.balance}</span><div class="mg-cbtn"><button data-add="10">+10</button><button data-add="50">+50</button><button data-add="100">+100</button><button data-add="-10" title="Tirar 10">−10</button></div></div>`; };
-    d.innerHTML = `<div class="mg-block-card wide"><h2>🪙 Créditos da equipe</h2><p class="muted">Cada pessoa começa com 100. Cada vetorização salva gasta de 5 a 15, conforme a complexidade. Você decide se libera mais.</p><div class="mg-clist">${users.length ? users.map(row).join('') : '<p class="muted">Nenhum funcionário ainda.</p>'}</div><button class="primary" data-close>Fechar</button></div>`;
+    d.innerHTML = `<div class="mg-block-card wide"><h2>🪙 Créditos da equipe</h2><p class="muted">Cada pessoa começa com 100. Cada vetorização salva gasta de 5 a 15, conforme a complexidade. Só você (programador) libera mais.</p><div class="mg-clist">${users.length ? users.map(row).join('') : '<p class="muted">Ninguém da equipe ainda.</p>'}</div><button class="primary" data-close>Fechar</button></div>`;
     d.querySelector('[data-close]').onclick = () => d.remove();
     d.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const r = b.closest('[data-u]'), u = r.dataset.u, v = credOf(u), n = Number(b.dataset.add); v.balance = Math.max(0, v.balance + n); (v.log = v.log || []).push({ t: new Date().toISOString(), d: n, what: 'ADM' }); credSave(u, v); r.querySelector('.mg-cbal').textContent = `🪙 ${v.balance}`; toast(`${n > 0 ? '+' : ''}${n} créditos para ${u}`); });
     document.body.append(d);
@@ -352,9 +358,7 @@
     el.querySelector('[data-stage]').innerHTML = '<div class="mg-empty">Abra uma logo para começar ✦</div>';
     el.querySelector('[data-pal]').innerHTML = ''; el.querySelector('[data-mg=go]').disabled = true; el.querySelector('[data-mg=new]').hidden = true;
     setStep('up');
-    el.querySelector('[data-mg=credadm]').hidden = !isAdmin();
-    el.querySelector('[data-mg=credadm]').onclick = () => creditsAdmin();
-    paintCredits();
+    initCred();
   }
   async function makeUpscale() {
     if (!S.src) return;
