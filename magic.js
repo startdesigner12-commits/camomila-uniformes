@@ -1,8 +1,8 @@
 // ✦ Camom Magic — melhora logos em baixa qualidade e vetoriza (salva .AI, .EPS, .PDF e .SVG).
 (function () {
   'use strict';
-  const S = { src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
-  const O = { refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: true, bgTol: 18, quality: 4 };
+  const S = { step: 'up', upMode: 'logo', upScale: 4, upSharp: 2, upURL: '', upCanvas: null, src: null, srcURL: '', w: 0, h: 0, up: 1, work: null, result: null, palette: null, busy: false, zoom: 1, split: 50, view: 'split', reqId: 0, name: 'logo' };
+  const O = { refine: true, bgInside: false, colors: 4, fidelity: 3, clean: 2, smooth: 1, minArea: 12, corners: false, removeBg: false, bgTol: 18, quality: 4 };
   let worker = null, el = null;
   const $ = s => el.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,6 +19,7 @@
       if (!m.ok) { setBusy(''); toast('Não consegui vetorizar: ' + m.error); return; }
       S.result = m.tracedata; S.palette = m.palette; S.clean = new Uint8ClampedArray(m.clean); S.ms = m.ms;
       setBusy(''); paintResult();
+      if (S.step === 'up') makeUpscale();
     };
     worker.onerror = e => { S.busy = false; setBusy(''); toast('Erro no vetorizador: ' + (e.message || '')); };
     return worker;
@@ -29,31 +30,46 @@
     el = target;
     if (el.dataset.built) return;
     el.dataset.built = '1';
-    el.innerHTML = `<div class="heading"><div><h1><span class="mg-star">✦</span> Camom Magic</h1><div class="muted">Melhora logos em baixa qualidade e vetoriza em alta. Salva em .AI para abrir no Corel.</div></div></div>
+    el.innerHTML = `<div class="heading"><div><h1><span class="mg-star">✦</span> Camom Magic</h1><div class="muted">① Melhora a imagem em baixa qualidade (upscale) · ② vetoriza e salva em .AI para o Corel.</div></div></div>
+    <div class="mg-steps"><div class="viewsw" role="group"><button data-step="up" class="sel">① Melhorar imagem (Upscale)</button><button data-step="vec">② Vetorizar</button></div><button data-mg="new" class="small" hidden>↺ Nova imagem</button></div>
     <div class="mg">
       <aside class="mg-side card">
         <label class="mg-drop" data-drop><input type="file" accept="image/*" data-mg="file" hidden><span class="mg-drop-ic">⇪</span><b>Abrir imagem</b><small>ou arraste aqui · ou Ctrl+V</small></label>
+        <div data-sec="up" class="mg-sec">
+          <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button></div><small data-upmode-hint>Bordas redesenhadas: fica nítido em qualquer tamanho.</small></div>
+          <div class="mg-grp"><div class="mg-l">Ampliar</div><div class="viewsw mg-mini" role="group"><button data-upscale="2">2×</button><button data-upscale="4" class="sel">4×</button><button data-upscale="8">8×</button></div></div>
+          <div class="mg-grp" data-upsharp-grp hidden><div class="mg-l">Nitidez <b data-v="upSharp">2</b></div><input type="range" min="0" max="4" step="1" value="2" data-upsharp></div>
+        </div>
+        <div data-sec="vec" class="mg-sec" hidden>
         <div class="mg-grp"><div class="mg-l">Cores <b data-v="colors">${O.colors}</b></div><input type="range" min="1" max="16" step="1" value="${O.colors}" data-o="colors"><small>Quantas cores a logo tem (sem contar o fundo).</small></div>
         <div class="mg-grp"><div class="mg-l">Fidelidade aos traços <b data-v="fidelity">${O.fidelity}</b></div><input type="range" min="1" max="5" step="1" value="${O.fidelity}" data-o="fidelity"><small>1 = mais liso · 5 = segue cada detalhe.</small></div>
         <div class="mg-grp"><div class="mg-l">Limpar ruído / JPG <b data-v="clean">${O.clean}</b></div><input type="range" min="0" max="4" step="1" value="${O.clean}" data-o="clean"></div>
         <div class="mg-grp"><div class="mg-l">Alisar contornos <b data-v="smooth">${O.smooth}</b></div><input type="range" min="0" max="3" step="1" value="${O.smooth}" data-o="smooth"></div>
         <div class="mg-grp"><div class="mg-l">Ignorar manchinhas até <b data-v="minArea">${O.minArea}</b> px</div><input type="range" min="0" max="120" step="2" value="${O.minArea}" data-o="minArea"></div>
         <div class="mg-grp"><div class="mg-l">Ampliar antes de vetorizar <b data-v="quality">${O.quality}×</b></div><input type="range" min="1" max="4" step="1" value="${O.quality}" data-o="quality"><small>Mais = curvas mais suaves (demora um pouco mais).</small></div>
-        <label class="mg-chk"><input type="checkbox" data-o="removeBg" ${O.removeBg ? 'checked' : ''}> Tirar o fundo (fica transparente)</label>
+        </div>
+        <div data-sec="vec2" class="mg-sec mg-sec-vec2">
+        <label class="mg-chk"><input type="checkbox" data-o="removeBg" ${O.removeBg ? 'checked' : ''}> Tirar o fundo (fica transparente) <small class="muted">— desmarcado mantém o fundo</small></label>
         <label class="mg-chk" data-bgin><input type="checkbox" data-o="bgInside"> Tirar o fundo também de dentro (miolo do A, do O…)</label>
         <div class="mg-grp" data-bgtol><div class="mg-l">Tolerância do fundo <b data-v="bgTol">${O.bgTol}</b></div><input type="range" min="2" max="60" step="1" value="${O.bgTol}" data-o="bgTol"></div>
-        <label class="mg-chk"><input type="checkbox" data-o="refine" ${O.refine ? 'checked' : ''}> ✦ Refinar traços (retas e círculos perfeitos, poucos nós)</label>
-        <label class="mg-chk"><input type="checkbox" data-o="corners" ${O.corners ? 'checked' : ''}> Manter cantos retos</label>
-        <button class="primary mg-go" data-mg="go" disabled>✦ Melhorar e vetorizar</button>
+        <label class="mg-chk" data-vonly><input type="checkbox" data-o="refine" ${O.refine ? 'checked' : ''}> ✦ Refinar traços (retas e círculos perfeitos, poucos nós)</label>
+        <label class="mg-chk" data-vonly><input type="checkbox" data-o="corners" ${O.corners ? 'checked' : ''}> Manter cantos retos</label>
+        </div>
+        <button class="primary mg-go" data-mg="go" disabled>✦ Melhorar</button>
       </aside>
       <section class="mg-main card">
         <div class="mg-bar">
-          <div class="viewsw" role="group"><button data-view="split" class="sel">Antes | Depois</button><button data-view="orig">Original</button><button data-view="clean">Melhorada</button><button data-view="vec">Vetor</button></div>
+          <div class="viewsw" role="group"><button data-view="split" class="sel">Antes | Depois</button><button data-view="orig">Original</button><button data-view="clean" data-vonly>Cores separadas</button><button data-view="vec">Resultado</button></div>
           <div class="mg-zoom"><button data-z="-">−</button><span data-zv>100%</span><button data-z="+">＋</button><button data-z="fit">Ajustar</button></div>
         </div>
         <div class="mg-scroll"><div class="mg-stage" data-stage><div class="mg-empty">Abra uma logo para começar ✦</div></div></div>
         <div class="mg-busy" data-busy hidden><div class="mg-spin">✦</div><b data-busy-t>Vetorizando…</b><div class="mg-pbar"><div data-busy-p></div></div></div>
         <div class="mg-pal" data-pal></div>
+        <div class="mg-out" data-upout hidden>
+          <button data-upsave="png">💾 Salvar PNG</button><button data-upsave="jpg">💾 Salvar JPG</button>
+          <button class="primary" data-mg="tovec">② Vetorizar esta imagem →</button>
+          <small class="muted" data-upstats></small>
+        </div>
         <div class="mg-out" data-out hidden>
           <button class="primary" data-save="ai">💾 Salvar .AI (Corel / Illustrator)</button>
           <button data-save="eps">.EPS</button><button data-save="pdf">.PDF</button><button data-save="svg">.SVG</button><button data-save="png">.PNG grande</button>
@@ -83,6 +99,15 @@
     });
     syncBg();
     el.querySelector('[data-mg=go]').onclick = () => run();
+    el.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setStep(b.dataset.step));
+    el.querySelectorAll('[data-upmode]').forEach(b => b.onclick = () => { S.upMode = b.dataset.upmode; el.querySelectorAll('[data-upmode]').forEach(x => x.classList.toggle('sel', x === b)); el.querySelector('[data-upsharp-grp]').hidden = S.upMode !== 'foto'; el.querySelector('[data-upmode-hint]').textContent = S.upMode === 'foto' ? 'Amplia suave e realça a nitidez (para fotos e artes com degradê).' : 'Bordas redesenhadas: fica nítido em qualquer tamanho.'; if (S.src) run(); });
+    el.querySelectorAll('[data-upscale]').forEach(b => b.onclick = () => { S.upScale = Number(b.dataset.upscale); el.querySelectorAll('[data-upscale]').forEach(x => x.classList.toggle('sel', x === b)); if (S.src) makeUpscale(); });
+    el.querySelector('[data-upsharp]').oninput = e => { S.upSharp = Number(e.target.value); el.querySelector('[data-v=upSharp]').textContent = S.upSharp; };
+    el.querySelector('[data-upsharp]').onchange = () => { if (S.src) makeUpscale(); };
+    el.querySelectorAll('[data-upsave]').forEach(b => b.onclick = () => saveUp(b.dataset.upsave));
+    el.querySelector('[data-mg=tovec]').onclick = () => toVector();
+    el.querySelector('[data-mg=new]').onclick = () => reset();
+    setStep('up');
     el.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { S.view = b.dataset.view; el.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('sel', x === b)); paintStage(); });
     el.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { const z = b.dataset.z; S.zoom = z === 'fit' ? 1 : Math.max(0.5, Math.min(8, S.zoom * (z === '+' ? 1.5 : 1 / 1.5))); applyZoom(); });
     el.querySelectorAll('[data-save]').forEach(b => b.onclick = () => save(b.dataset.save));
@@ -96,7 +121,7 @@
       if (S.srcURL) URL.revokeObjectURL(S.srcURL);
       S.src = img; S.srcURL = url; S.result = null; S.palette = null; S.view = 'split';
       el.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('sel', x.dataset.view === 'split'));
-      el.querySelector('[data-mg=go]').disabled = false;
+      el.querySelector('[data-mg=go]').disabled = false; el.querySelector('[data-mg=new]').hidden = false; S.upURL = ''; S.upCanvas = null;
       // sugere a quantidade de cores olhando a imagem
       O.bgInside = !borderIsWhite(img); const bi = el.querySelector('[data-o=bgInside]'); if (bi) bi.checked = O.bgInside;
       O.colors = guessColors(img); const r = el.querySelector('[data-o=colors]'); r.value = O.colors; el.querySelector('[data-v=colors]').textContent = O.colors;
@@ -147,6 +172,7 @@
   // Amplia com suavização e manda para o motor.
   function run() {
     if (!S.src) return;
+    if (S.step === 'up' && S.upMode === 'foto') { makeUpscale(); return; }
     const img = S.src, long = Math.max(img.width, img.height);
     const up = Math.max(1, Math.min(O.quality, 2600 / long)), w = Math.round(img.width * up), h = Math.round(img.height * up);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -189,7 +215,7 @@
     S.svg = svgString(td, false);
     paintStage(); paintPalette();
     const nPaths = td.layers.reduce((a, l) => a + l.paths.length, 0), nCurves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0);
-    el.querySelector('[data-out]').hidden = false;
+    el.querySelector('[data-out]').hidden = S.step !== 'vec';
     el.querySelector('[data-stats]').textContent = `${td.layers.length} cores · ${nPaths} contornos · ${nCurves} curvas · ${(S.ms / 1000).toFixed(1)}s`;
   }
 
@@ -206,14 +232,19 @@
     const svg = S.svg ? S.svg.replace('<?xml version="1.0" encoding="UTF-8"?>\n', '') : '';
     const orig = `<img class="mg-img" src="${S.srcURL}" alt="Original">`;
     let html;
-    if (S.view === 'orig' || !S.svg) html = orig;
+    if (S.step === 'up') {
+      const upi = S.upURL ? `<img class="mg-img" src="${S.upURL}" alt="Melhorada">` : '';
+      if (S.view === 'orig' || !S.upURL) html = orig;
+      else if (S.view === 'vec' || S.view === 'clean') html = upi;
+      else html = `${orig}<div class="mg-svg mg-clip" style="clip-path:inset(0 0 0 ${S.split}%)">${upi}</div><div class="mg-div" style="left:${S.split}%"><span>◂ ▸</span></div><span class="mg-tag l">ANTES</span><span class="mg-tag r">MELHORADA</span>`;
+    } else if (S.view === 'orig' || !S.svg) html = orig;
     else if (S.view === 'clean') html = `<img class="mg-img pix" src="${cleanURL()}" alt="Melhorada">`;
     else if (S.view === 'vec') html = `<div class="mg-svg">${svg}</div>`;
     else html = `${orig}<div class="mg-svg mg-clip" style="clip-path:inset(0 0 0 ${S.split}%)">${svg}</div><div class="mg-div" style="left:${S.split}%"><span>◂ ▸</span></div><span class="mg-tag l">ANTES</span><span class="mg-tag r">DEPOIS</span>`;
     st.innerHTML = `<div class="mg-art" style="aspect-ratio:${S.src.width}/${S.src.height}">${html}</div>`;
     st.dataset.ar = ar;
     applyZoom();
-    if (S.view === 'split' && S.svg) {
+    if (S.view === 'split' && (S.step === 'up' ? S.upURL : S.svg)) {
       const art = st.querySelector('.mg-art');
       const move = ev => { const r = art.getBoundingClientRect(), x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left; S.split = Math.max(0, Math.min(100, x / r.width * 100)); art.querySelector('.mg-clip').style.clipPath = `inset(0 0 0 ${S.split}%)`; art.querySelector('.mg-div').style.left = S.split + '%'; };
       let drag = false;
@@ -233,6 +264,90 @@
     p.innerHTML = `<span class="mg-l">Cores da logo</span>${S.palette.map((c, i) => `<div class="mg-sw"><label style="background:${hex(c)}" title="Trocar a cor"><input type="color" value="${hex(c)}" data-sw="${i}"></label>${S.palette.length > 1 ? `<button data-swrm="${i}" title="Tirar esta cor (junta com a mais parecida)">×</button>` : ''}<small>${hex(c).toUpperCase()}</small></div>`).join('')}<small class="muted">Toque numa cor para trocar · × junta com a mais parecida</small>`;
     p.querySelectorAll('[data-sw]').forEach(inp => inp.oninput = () => { const v = inp.value; S.palette[Number(inp.dataset.sw)] = [1, 3, 5].map(k => parseInt(v.slice(k, k + 2), 16)); inp.parentElement.style.background = v; paintResult(); });
     p.querySelectorAll('[data-swrm]').forEach(b => b.onclick = () => { S.palette.splice(Number(b.dataset.swrm), 1); O.colors = S.palette.length; el.querySelector('[data-o=colors]').value = O.colors; el.querySelector('[data-v=colors]').textContent = O.colors; run(); });
+  }
+
+  // ---------- ① Melhorar imagem (upscale) ----------
+  function setStep(st) {
+    S.step = st;
+    el.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('sel', b.dataset.step === st));
+    el.querySelector('[data-sec=up]').hidden = st !== 'up';
+    el.querySelector('[data-sec=vec]').hidden = st !== 'vec';
+    el.querySelectorAll('[data-vonly]').forEach(x => { x.hidden = st !== 'vec'; });
+    el.querySelector('[data-mg=go]').textContent = st === 'up' ? '✦ Melhorar imagem' : '✦ Vetorizar';
+    el.querySelector('[data-upout]').hidden = st !== 'up' || !S.upURL;
+    el.querySelector('[data-out]').hidden = st !== 'vec' || !S.result;
+    el.querySelector('[data-pal]').hidden = st !== 'vec';
+    if (S.src) { if (st === 'up' && !S.upURL) run(); else if (st === 'vec' && !S.result) run(); else paintStage(); }
+  }
+  function reset() {
+    if (S.srcURL) URL.revokeObjectURL(S.srcURL);
+    Object.assign(S, { src: null, srcURL: '', result: null, palette: null, svg: '', clean: null, upURL: '', upCanvas: null, view: 'split' });
+    el.querySelector('[data-stage]').innerHTML = '<div class="mg-empty">Abra uma logo para começar ✦</div>';
+    el.querySelector('[data-pal]').innerHTML = ''; el.querySelector('[data-mg=go]').disabled = true; el.querySelector('[data-mg=new]').hidden = true;
+    setStep('up');
+  }
+  async function makeUpscale() {
+    if (!S.src) return;
+    const img = S.src, k = S.upScale;
+    let W = Math.round(img.width * k), H = Math.round(img.height * k);
+    const MAXPX = 48e6; if (W * H > MAXPX) { const f = Math.sqrt(MAXPX / (W * H)); W = Math.round(W * f); H = Math.round(H * f); toast('Imagem muito grande: ampliei o máximo possível.'); }
+    setBusy('Melhorando a imagem…', 70);
+    await new Promise(r => setTimeout(r, 30));
+    try {
+      const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+      if (S.upMode === 'logo' && S.result) {
+        // redesenha a logo a partir do contorno vetorizado: borda nítida em qualquer tamanho
+        if (!O.removeBg) { const bg = bgColorOf(img); if (bg) { g.fillStyle = `rgb(${bg.join(',')})`; g.fillRect(0, 0, W, H); } }
+        const vi = new Image(); vi.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString(S.result, true)); await vi.decode();
+        g.drawImage(vi, 0, 0, W, H);
+      } else {
+        // foto: amplia em etapas e realça a nitidez
+        let cur = img, cw = img.width, ch = img.height;
+        while (cw * 2 <= W) { const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch * 2; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cur, 0, 0, t.width, t.height); cur = t; cw = t.width; ch = t.height; }
+        g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, W, H);
+        if (S.upSharp > 0) sharpen(c, g, S.upSharp, k);
+        if (O.removeBg) knockBg(g, W, H);
+      }
+      S.upCanvas = c;
+      const blob = await new Promise(r => c.toBlob(r, 'image/png')); if (S.upURL) URL.revokeObjectURL(S.upURL); S.upURL = URL.createObjectURL(blob);
+      setBusy(''); paintStage();
+      el.querySelector('[data-upout]').hidden = S.step !== 'up';
+      el.querySelector('[data-upstats]').textContent = `${img.width}×${img.height} → ${W}×${H} px`;
+    } catch (e) { setBusy(''); toast('Não consegui melhorar: ' + e.message); }
+  }
+  // cor do fundo chapado (moldura) ou null
+  function bgColorOf(img) {
+    const c = document.createElement('canvas'), s = Math.min(1, 300 / Math.max(img.width, img.height)); c.width = Math.max(2, Math.round(img.width * s)); c.height = Math.max(2, Math.round(img.height * s));
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height;
+    let r = 0, gg = 0, b = 0, n = 0; const add = p => { const i = p * 4; if (d[i + 3] < 128) return; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; };
+    for (let x = 0; x < W; x++) { add(x); add((H - 1) * W + x); } for (let y = 0; y < H; y++) { add(y * W); add(y * W + W - 1); }
+    return n ? [r / n, gg / n, b / n].map(Math.round) : null;
+  }
+  function sharpen(c, g, amt, k) {
+    const W = c.width, H = c.height, src = g.getImageData(0, 0, W, H), b = document.createElement('canvas'); b.width = W; b.height = H;
+    const bg = b.getContext('2d'); bg.filter = `blur(${Math.max(0.8, k * 0.5)}px)`; bg.drawImage(c, 0, 0);
+    const bl = bg.getImageData(0, 0, W, H).data, d = src.data, a = amt * 0.45;
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = d[i + j] + a * (d[i + j] - bl[i + j]);
+    g.putImageData(src, 0, 0);
+  }
+  function knockBg(g, W, H) {
+    const im = g.getImageData(0, 0, W, H), d = im.data, n = W * H, seen = new Uint8Array(n), st = [];
+    const cs = [0, W - 1, (H - 1) * W, n - 1].map(p => p * 4), br = cs.reduce((a, i) => a + d[i], 0) / 4, bgc = cs.reduce((a, i) => a + d[i + 1], 0) / 4, bb = cs.reduce((a, i) => a + d[i + 2], 0) / 4, lim = (O.bgTol * 3) ** 2;
+    for (let x = 0; x < W; x++) st.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) st.push(y * W, y * W + W - 1);
+    while (st.length) { const p = st.pop(); if (seen[p]) continue; seen[p] = 1; const i = p * 4; if ((d[i] - br) ** 2 + (d[i + 1] - bgc) ** 2 + (d[i + 2] - bb) ** 2 > lim) continue; d[i + 3] = 0; const x = p % W; if (x > 0) st.push(p - 1); if (x < W - 1) st.push(p + 1); if (p >= W) st.push(p - W); if (p < n - W) st.push(p + W); }
+    g.putImageData(im, 0, 0);
+  }
+  async function saveUp(kind) {
+    if (!S.upCanvas) return;
+    let c = S.upCanvas;
+    if (kind === 'jpg') { const j = document.createElement('canvas'); j.width = c.width; j.height = c.height; const g = j.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, j.width, j.height); g.drawImage(c, 0, 0); c = j; }
+    const blob = await new Promise(r => c.toBlob(r, kind === 'jpg' ? 'image/jpeg' : 'image/png', 0.95));
+    await saveBlob(blob, `${S.name} - HD.${kind}`, kind === 'jpg' ? 'image/jpeg' : 'image/png', kind.toUpperCase());
+  }
+  function toVector() {
+    if (S.upMode === 'foto' && S.upURL) { // vetoriza a versão melhorada
+      const img = new Image(); img.onload = () => { S.src = img; S.srcURL = S.upURL; S.result = null; S.palette = null; S.upURL = ''; setStep('vec'); }; img.src = S.upURL;
+    } else setStep('vec');
   }
 
   // ---------- Arquivos ----------
@@ -306,10 +421,15 @@
     const types = { ai: ['application/illustrator', 'Adobe Illustrator (.ai)'], eps: ['application/postscript', 'EPS'], pdf: ['application/pdf', 'PDF'], svg: ['image/svg+xml', 'SVG'], png: ['image/png', 'PNG'] };
     try {
       const blob = kind === 'svg' ? new Blob([svgString(td, true)], { type: 'image/svg+xml' }) : kind === 'eps' ? epsBlob(td) : kind === 'png' ? await pngBlob(td) : await pdfBlob(td, kind === 'ai');
-      const name = `${S.name} - vetor.${kind}`.replace(/[\\/:*?"<>|]+/g, '-');
-      if (window.CamomilaAndroid) { window.CamomilaAndroid.saveFile(name, types[kind][0], await b64(blob), false); return; }
+      await saveBlob(blob, `${S.name} - vetor.${kind}`, types[kind][0], types[kind][1]);
+    } catch (e) { if (e && e.name !== 'AbortError') toast('Não consegui salvar: ' + e.message); }
+  }
+  async function saveBlob(blob, name, mime, desc) {
+    name = name.replace(/[\\/:*?"<>|]+/g, '-'); const ext = name.split('.').pop();
+    try {
+      if (window.CamomilaAndroid) { window.CamomilaAndroid.saveFile(name, mime, await b64(blob), false); return; }
       if (window.showSaveFilePicker) {
-        const h = await window.showSaveFilePicker({ suggestedName: name, startIn: 'desktop', types: [{ description: types[kind][1], accept: { [types[kind][0]]: ['.' + kind] } }] });
+        const h = await window.showSaveFilePicker({ suggestedName: name, startIn: 'desktop', types: [{ description: desc, accept: { [mime]: ['.' + ext] } }] });
         const w = await h.createWritable(); await w.write(blob); await w.close(); toast(`✓ Salvo: ${name}`); return;
       }
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

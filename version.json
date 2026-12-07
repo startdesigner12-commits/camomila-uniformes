@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.9.7",
-  "notes": "Camom Magic: refino de traços (retas e círculos perfeitos, poucos nós).",
+  "version": "1.9.8",
+  "notes": "Camom Magic: passo ① Melhorar imagem (upscale) com salvar PNG/JPG, antes de vetorizar.",
   "releases": [
+    {
+      "version": "1.9.8",
+      "date": "06/12/2026",
+      "changes": [
+        "Camom Magic agora tem 2 passos: ① Melhorar imagem (upscale 2×, 4× ou 8×) e ② Vetorizar.",
+        "No passo ①: modo Logo (bordas redesenhadas, nítidas) ou Foto (amplia suave e realça a nitidez); salvar em PNG ou JPG; botão \"Vetorizar esta imagem\".",
+        "O fundo é mantido por padrão; marque \"Tirar o fundo\" para deixar transparente.",
+        "Botão \"Nova imagem\" para começar outra. Ao fechar o app, a imagem some."
+      ]
+    },
     {
       "version": "1.9.7",
       "date": "06/12/2026",
@@ -347,7 +357,7 @@
     },
     {
       "path": "app.css",
-      "size": 46068
+      "size": 46124
     },
     {
       "path": "app.js",
@@ -427,7 +437,7 @@
     },
     {
       "path": "magic.js",
-      "size": 25244
+      "size": 35575
     },
     {
       "path": "magic-worker.js",
@@ -442,5 +452,5 @@
       "size": 28555
     }
   ],
-  "bytes": 1075843
+  "bytes": 1086230
 }
