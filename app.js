@@ -1068,7 +1068,7 @@
 
   // ======================= Configurações =======================
   function renderConfig(el) {
-    const tabs = [['conta', 'Minha conta'], ['aparencia', 'Aparência'], ['empresa', 'Empresa'], ['producao', 'Produção'], ...(tabOn('terceirizacao') ? [['servicos', 'Terceirização']] : []), ['custos', 'Custos'], ['avisos', 'Avisos'], ['usuarios', 'Usuários'], ['dados', 'Dados e backup'], ['atualizacoes', 'Atualizações']];
+    const tabs = [['conta', 'Minha conta'], ['aparencia', 'Aparência'], ['empresa', 'Empresa'], ['producao', 'Produção'], ...(tabOn('terceirizacao') ? [['servicos', 'Terceirização']] : []), ['custos', 'Custos'], ['avisos', 'Avisos'], ['usuarios', 'Usuários'], ['dados', 'Dados e backup'], ['creditos', 'Recarregar créditos'], ['atualizacoes', 'Atualizações']];
     el.innerHTML = `<div class="heading"><div><h1>Configurações</h1><div class="muted">Tudo pode ser mudado a qualquer momento. As mudanças são salvas sozinhas.</div></div><div class="actions"><span class="autosave" data-autosave aria-live="polite"></span><button data-act="logout">↪ Sair</button></div></div>
       <div class="tabs">${tabs.map(([k, l]) => `<button data-act="cfg-tab" data-tab="${k}" class="${ui.cfgTab === k ? 'sel' : ''}">${l}</button>`).join('')}</div><div data-body></div>`;
     const b = el.querySelector('[data-body]'), s = get('settings');
@@ -1111,10 +1111,31 @@
         <p style="margin-bottom:0"><b>Backup diário:</b> todo dia o sistema guarda uma cópia completa numa pasta só da ${esc(app.shortName)} no Google Drive da START DESIGN (Cadu).</p></div>
         <p class="muted">Situação: <b>${sess.local ? 'modo de teste (só neste aparelho)' : sess.offline ? 'sem internet agora' : 'conectado à nuvem'}</b> · alterações esperando internet: <b>${window.mmCloudPendingCount ? window.mmCloudPendingCount() : 0}</b></p></div>
         <div class="card"><h2>Cópia manual</h2><p class="muted">Baixe um arquivo com todos os dados, ou restaure um arquivo baixado antes.</p><div class="actions"><button class="primary" data-act="backup-download">Baixar backup agora</button><label class="primary" style="display:inline-flex;align-items:center;padding:10px 13px;border-radius:11px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-size:14px">Restaurar arquivo<input type="file" accept=".json,application/json" data-change="backup-restore" hidden></label></div></div>`;
+    } else if (ui.cfgTab === 'creditos') {
+      renderCredits(b);
     } else if (ui.cfgTab === 'atualizacoes') {
       b.innerHTML = `<div class="card"><h2>Atualizações</h2><div data-updates class="list"></div></div>`;
       window.CamomilaUpdates && window.CamomilaUpdates.renderPanel(b.querySelector('[data-updates]'));
     }
+  }
+  // Recarregar créditos do Camom Magic: PIN de recarga (+100) que só o programador sabe
+  async function renderCredits(el) {
+    const CC = window.CamomCredits, sess = window.MM_SESSION || {};
+    if (!CC) { el.innerHTML = '<div class="card"><h2>Recarregar créditos</h2><p class="muted">Abra a aba ✦ Camom Magic uma vez e volte aqui.</p></div>'; return; }
+    let users = [{ username: sess.username || 'local', full_name: sess.fullName || sess.username || 'Eu' }];
+    try { const supa = window.mmSupabase && window.mmSupabase(); if (supa && !sess.local) { const { data } = await supa.from('malharia_members').select('username,full_name'); (data || []).forEach(u => { if (!users.some(x => x.username === u.username)) users.push(u); }); } } catch (_) {}
+    CC.known().forEach(u => { if (!users.some(x => x.username === u)) users.push({ username: u, full_name: u }); });
+    const opt = u => `<option value="${esc(u.username)}">${esc(u.full_name || u.username)} — 🪙 ${CC.get(u.username).balance}</option>`;
+    el.innerHTML = `<div class="card"><h2>🪙 Recarregar créditos do Camom Magic</h2><p class="muted">Cada recarga adiciona <b>100 créditos</b>. Precisa do PIN de recarga.</p>
+      <div class="form"><label>Para quem<select data-cr-user>${users.map(opt).join('')}</select></label><label>PIN de recarga<input type="password" inputmode="numeric" autocomplete="off" data-cr-pin placeholder="••••••"></label></div>
+      <div class="actions" style="margin-top:10px"><button class="primary" data-cr-go>＋ Recarregar 100 créditos</button><span class="muted" data-cr-msg></span></div></div>`;
+    const go = async () => {
+      const pinEl = el.querySelector('[data-cr-pin]'), msg = el.querySelector('[data-cr-msg]'), u = el.querySelector('[data-cr-user]').value;
+      if (!(await CC.checkPin(pinEl.value))) { pinEl.value = ''; msg.textContent = 'PIN errado.'; msg.style.color = '#c62828'; return; }
+      const bal = CC.add(u, 100); pinEl.value = ''; msg.style.color = ''; msg.textContent = `✓ +100 para ${u} · saldo ${bal}`; toast(`🪙 +100 créditos para ${u}`);
+      const o = el.querySelector(`[data-cr-user] option[value="${CSS.escape(u)}"]`); if (o) o.textContent = o.textContent.replace(/🪙 \d+/, '🪙 ' + bal);
+    };
+    el.querySelector('[data-cr-go]').onclick = go; el.querySelector('[data-cr-pin]').onkeydown = e => { if (e.key === 'Enter') go(); };
   }
   function saveSettingsFromDom() {
     const s = get('settings');

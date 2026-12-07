@@ -325,6 +325,13 @@
     d.innerHTML = `<div class="mg-block-card"><div class="mg-block-ic">🪙</div><h2>Créditos insuficientes</h2><p>Esta vetorização custa <b>${c}</b> créditos e você tem <b>${bal}</b>.</p><p class="mg-block-msg">SOLICITE AO ADM CADU MAIS CRÉDITOS</p><button class="primary">Entendi</button></div>`;
     d.querySelector('button').onclick = () => d.remove(); document.body.append(d);
   }
+  // usado pela aba Configurações › Recarregar créditos
+  window.CamomCredits = {
+    get: u => credOf(u),
+    add: (u, n) => { const v = credOf(u); v.balance = Math.max(0, v.balance + n); (v.log = v.log || []).push({ t: new Date().toISOString(), d: n, what: 'recarga' }); credSave(u, v); if (u === me()) paintCredits(); return v.balance; },
+    known: () => { const r = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('cm-credits-')) r.push(k.slice(11)); } return r; },
+    checkPin: async pin => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('camom-magic|recarga|' + String(pin).trim())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === '85083d7fbcf5091bd0f83b8a7657c296f3769889c000886f4a8d5463b3465ae9'; },
+  };
   async function creditsAdmin() {
     if (!isDev()) return;
     let users = [];

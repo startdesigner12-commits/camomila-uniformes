@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.10.1",
-  "notes": "Créditos do Camom Magic: só o programador (Cadu) libera.",
+  "version": "1.10.2",
+  "notes": "Nova aba Configurações › Recarregar créditos.",
   "releases": [
+    {
+      "version": "1.10.2",
+      "date": "07/12/2026",
+      "changes": [
+        "Nova aba em Configurações: \"Recarregar créditos\". Escolhe a pessoa, digita o PIN de recarga e soma +100 créditos no Camom Magic."
+      ]
+    },
     {
       "version": "1.10.1",
       "date": "07/12/2026",
@@ -388,7 +395,7 @@
     },
     {
       "path": "app.js",
-      "size": 158938
+      "size": 161446
     },
     {
       "path": "auth.js",
@@ -464,7 +471,7 @@
     },
     {
       "path": "magic.js",
-      "size": 44141
+      "size": 44984
     },
     {
       "path": "magic-worker.js",
@@ -487,5 +494,5 @@
       "size": 4855680
     }
   ],
-  "bytes": 5962804
+  "bytes": 5966155
 }
