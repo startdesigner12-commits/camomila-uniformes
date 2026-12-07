@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.10.3",
-  "notes": "Trocar PIN direto na tela de entrar.",
+  "version": "1.11.0",
+  "notes": "Camom Magic: cores muito mais certas e bordas limpas.",
   "releases": [
+    {
+      "version": "1.11.0",
+      "date": "07/12/2026",
+      "changes": [
+        "Camom Magic: novo detector de cores. Olha só as partes chapadas da imagem, do jeito que o olho enxerga. Cores pequenas mas diferentes (miolo amarelo, folhinha verde) não somem mais, e tons de borda não viram cor falsa.",
+        "Camom Magic: tira as lasquinhas de outra cor na beira das letras (azul ou amarelo na borda do vermelho, sujeira de JPG).",
+        "Círculos e aros saem limpos, sem pontinhos brancos dentro."
+      ]
+    },
     {
       "version": "1.10.3",
       "date": "07/12/2026",
@@ -426,7 +435,7 @@
     },
     {
       "path": "index.html",
-      "size": 12276
+      "size": 12317
     },
     {
       "path": "manifest.webmanifest",
@@ -478,11 +487,11 @@
     },
     {
       "path": "magic.js",
-      "size": 44984
+      "size": 46946
     },
     {
       "path": "magic-worker.js",
-      "size": 16413
+      "size": 18591
     },
     {
       "path": "vendor/imagetracer.js",
@@ -499,7 +508,11 @@
     {
       "path": "vendor/esrgan-x4.bin",
       "size": 4855680
+    },
+    {
+      "path": "magic-palette.js",
+      "size": 5622
     }
   ],
-  "bytes": 5970063
+  "bytes": 5979866
 }

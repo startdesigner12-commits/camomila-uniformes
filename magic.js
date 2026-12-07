@@ -145,7 +145,27 @@
     return wsum / n > 0.6;
   }
   // Estima quantas cores "de verdade" a logo tem: agrupa tons parecidos e ignora os que quase não aparecem.
+  // cores reais da imagem (partes chapadas, espaço Lab). Roda numa cópia de até 400 px.
+  function seedsOf(img) {
+    if (!window.CamomPalette) return null;
+    const sc = Math.min(1, 400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const pal = window.CamomPalette.extract(d, c.width, c.height);
+    // cor do fundo (borda) — para saber quantas cores são só da logo
+    const W = c.width, H = c.height, edge = []; for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) edge.push(y * W, y * W + W - 1);
+    let r = 0, gg = 0, b = 0; for (const p of edge) { r += d[p * 4]; gg += d[p * 4 + 1]; b += d[p * 4 + 2]; }
+    const bgLab = window.CamomPalette.lab(Math.round(r / edge.length), Math.round(gg / edge.length), Math.round(b / edge.length));
+    pal.forEach(p => { p.bg = (p.lab[0] - bgLab[0]) ** 2 + (p.lab[1] - bgLab[1]) ** 2 + (p.lab[2] - bgLab[2]) ** 2 < 15 * 15; });
+    return pal;
+  }
   function guessColors(img) {
+    const sp = seedsOf(img);
+    if (sp && sp.length) { S.seedImg = img; S.seeds = sp; const logo = sp.filter(p => !(O.removeBg && O.bgInside && p.bg)); return Math.max(1, Math.min(12, logo.length)); }
+    return guessColorsOld(img);
+  }
+  function guessColorsOld(img) {
     const c = document.createElement('canvas'), s = Math.min(1, 220 / Math.max(img.width, img.height));
     c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
@@ -191,6 +211,12 @@
     } catch (e) { S.aiOff = true; toast('A IA não rodou neste aparelho (' + e.message + '). Usei o modo normal.'); const box = el.querySelector('[data-aiopt]'); if (box) box.querySelector('small').textContent = 'Indisponível neste aparelho.'; }
     S.busy = false;
   }
+  // cores-semente para a imagem usada (a da IA é mais nítida → recalcula nela)
+  function seedsFor(img) {
+    if (S.seedImg !== img) { const sp = seedsOf(img); if (!sp) return null; S.seedImg = img; S.seeds = sp; }
+    const out = (S.seeds || []).filter(p => !(O.removeBg && O.bgInside && p.bg)).map(p => p.rgb).concat((S.seeds || []).filter(p => O.removeBg && O.bgInside && p.bg).map(p => p.rgb));
+    return out;
+  }
   async function run() {
     if (!S.src) return;
     await ensureAI();
@@ -213,7 +239,7 @@
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
     // no passo ① (melhorar) o contorno segue o desenho bem de perto: nada de simplificar, só tirar o serrilhado
     const upMode = S.step === 'up';
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img) };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }

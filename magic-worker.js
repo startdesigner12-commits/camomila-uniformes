@@ -1,6 +1,6 @@
 // Camom Magic · motor de vetorização (roda em segundo plano para a tela não travar).
 // Etapas: limpar a imagem (sem perder as bordas) → separar as cores → alisar os contornos → vetorizar.
-importScripts('vendor/imagetracer.js', 'magic-engine.js');
+importScripts('vendor/imagetracer.js', 'magic-engine.js', 'magic-palette.js');
 
 const T = self.ImageTracer;
 
@@ -64,6 +64,42 @@ function quantize(d, n, k) {
     if (moved < 1) break;
   }
   return C.map(c => c.map(Math.round));
+}
+
+function seededPalette(d, n, seeds, k) {
+  const pal = seeds.slice(0, Math.max(1, k)).map(c => c.slice());
+  if (pal.length >= k) return pal;
+  const idx = []; for (let p = 0; p < n; p += 7) if (d[p * 4 + 3] >= 128) idx.push(p);
+  while (pal.length < k) { // a cor mais distante das que já temos
+    let far = 0, fc = null;
+    for (const p of idx) { const q = p * 4; let m = Infinity; for (const c of pal) { const v = dist2(d[q], d[q + 1], d[q + 2], c[0], c[1], c[2]); if (v < m) m = v; } if (m > far) { far = m; fc = [d[q], d[q + 1], d[q + 2]]; } }
+    if (!fc || far < 9 * 25 * 25) break; pal.push(fc);
+  }
+  return pal;
+}
+
+// Lasquinhas: pedaço fino e pequeno de uma cor colado na beira de outra (anel de JPG: azul/amarelo na borda do vermelho) → vira a cor vizinha
+function removeSlivers(lab, w, h, thin, maxArea) {
+  const n = lab.length, comp = new Int32Array(n).fill(-1), st = [];
+  let id = 0;
+  for (let s0 = 0; s0 < n; s0++) {
+    if (comp[s0] >= 0 || lab[s0] < 0) continue;
+    const v = lab[s0], px = []; let per = 0; const nbc = new Map(); st.push(s0); comp[s0] = id;
+    while (st.length) {
+      const p = st.pop(); px.push(p); const x = p % w, y = (p / w) | 0; let edge = false;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) {
+        if (q < 0) { edge = true; continue; } const u = lab[q];
+        if (u !== v) { edge = true; if (u >= 0) nbc.set(u, (nbc.get(u) || 0) + 1); continue; }
+        if (comp[q] < 0) { comp[q] = id; st.push(q); }
+      }
+      if (edge) per++;
+    }
+    id++;
+    if (px.length > maxArea || px.length / Math.max(1, per) >= thin) continue;
+    let tot = 0, bu = -1, bc = 0; nbc.forEach((k, u) => { tot += k; if (k > bc) { bc = k; bu = u; } });
+    if (bu >= 0 && bc >= 0.6 * tot && tot >= 0.25 * per) for (const p of px) lab[p] = bu;
+  }
+  return lab;
 }
 
 // Pinta cada pixel com a cor mais próxima do conjunto e devolve o índice de cada pixel (-1 = transparente).
@@ -167,7 +203,8 @@ self.onmessage = e => {
       else removeBackground(d, w, h, opts.bgTol);
     }
     prog('Separando as cores…', 35);
-    let pal = opts.palette && opts.palette.length ? opts.palette : quantize(d, n, opts.colors);
+    // cores reais (achadas nas partes chapadas da imagem original); se pedirem mais cores, completa com k-means
+    let pal = opts.palette && opts.palette.length ? opts.palette : opts.seeds && opts.seeds.length ? seededPalette(d, n, opts.seeds, opts.colors) : quantize(d, n, opts.colors);
     if (bgc) { // devolve os pixels de borda (meio-tom entre logo e fundo) para decidir no "meio do caminho"
       for (let p = 0; p < n; p++) d[p * 4 + 3] = 255;
       pal = pal.filter(c => dist2(c[0], c[1], c[2], bgc[0], bgc[1], bgc[2]) > 9 * 30 * 30);
@@ -211,6 +248,7 @@ self.onmessage = e => {
       const used = new Uint8Array(pal.length); for (const v of lab) if (v >= 0) used[v] = 1;
       if (used.some(u => !u)) { const map = new Int16Array(pal.length).fill(-1); let k = 0; pal.forEach((_, i) => { if (used[i]) map[i] = k++; }); lab = lab.map(v => (v < 0 ? -1 : map[v])); pal = pal.filter((_, i) => used[i]); }
     }
+    if (pal.length > 2) lab = removeSlivers(lab, w, h, 0.6 * (opts.up || 1) + 0.4, n * 0.004);
     if (opts.smooth > 0) lab = modeFilter(lab, w, h, opts.smooth > 2 ? 2 : 1, opts.smooth > 1 ? 2 : 1);
     despeckle(lab, w, h, Math.round(opts.minArea));
     // monta a imagem limpa (só as cores escolhidas) para o vetorizador e para a prévia
