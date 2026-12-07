@@ -146,9 +146,9 @@
 
   // ---- Esqueci o PIN: link por e-mail ----
   function showView(v) {
-    show(''); document.querySelectorAll('.auth-hello,.auth-lead').forEach(e => { e.hidden = v !== 'login'; }); $('authForm').hidden = v !== 'login'; $('forgotForm').hidden = v !== 'forgot'; $('newPinForm').hidden = v !== 'newpin';
+    show(''); document.querySelectorAll('.auth-hello,.auth-lead').forEach(e => { e.hidden = v !== 'login'; }); $('authForm').hidden = v !== 'login'; $('forgotForm').hidden = v !== 'forgot'; $('newPinForm').hidden = v !== 'newpin'; $('changePinForm').hidden = v !== 'change';
     if (v !== 'forgot') $('forgotSim').hidden = true;
-    const focus = { login: 'authUser', forgot: 'forgotEmail', newpin: 'recUser' }[v]; setTimeout(() => $(focus).focus(), 30);
+    const focus = { login: 'authUser', forgot: 'forgotEmail', newpin: 'recUser', change: $('chUser').value ? 'chOld' : 'chUser' }[v]; setTimeout(() => $(focus).focus(), 30);
   }
   async function sendResetLink(e) {
     e.preventDefault(); show('');
@@ -218,6 +218,39 @@
     } catch (err) { console.error(err); show(/same|different/i.test(String(err.message)) ? 'O PIN novo precisa ser diferente do antigo.' : friendly(err)); }
     finally { $('newPinSubmit').disabled = false; $('newPin').value = $('newPin2').value = ''; }
   }
+  // ---- Trocar PIN (sabe o PIN atual) ----
+  async function changePin(e) {
+    e.preventDefault(); show('');
+    const username = userSlug($('chUser').value), oldPin = $('chOld').value.trim(), pin = $('chNew').value.trim();
+    if (username.length < 2) return show('Digite seu nome de usuário.');
+    if (!validPin(oldPin)) return show('O PIN atual tem 6 números.');
+    if (!validPin(pin)) return show('O PIN novo tem 6 números.');
+    if (pin !== $('chNew2').value.trim()) return show('Os dois PINs novos não são iguais.');
+    if (pin === oldPin) return show('O PIN novo precisa ser diferente do atual.');
+    if (weakPin(pin)) return show('Escolha um PIN menos óbvio (evite 123456 ou números repetidos).');
+    $('chSubmit').disabled = true;
+    const done = () => { $('chOld').value = $('chNew').value = $('chNew2').value = ''; remember(username); $('authUser').value = username; showView('login'); show('PIN trocado! Agora entre com o PIN novo.', true); setTimeout(() => $('authPin').focus(), 40); };
+    try {
+      if (LOCAL_MODE) {
+        const rec = await checkOffline(username, oldPin); if (!rec) throw new Error(WRONG);
+        await saveOffline(username, pin, { fullName: rec.fullName || niceName(username), role: rec.role || 'admin' });
+        return done();
+      }
+      if (!supa) throw new Error('NetworkError');
+      const { data, error } = await supa.auth.signInWithPassword({ email: emailFor(username), password: oldPin });
+      if (error) throw error;
+      await memberOf(data.user);
+      const up = await supa.auth.updateUser({ password: pin });
+      if (up.error) throw up.error;
+      // os outros aparelhos que estavam com o PIN antigo precisam entrar de novo
+      try { await supa.auth.signOut({ scope: 'global' }); } catch (_) {}
+      const all = readOffline(); delete all[username]; localStorage.setItem(OFFLINE_KEY, JSON.stringify(all));
+      done();
+    } catch (err) {
+      console.error(err);
+      show(isNetworkError(err) ? 'Precisa de internet para trocar o PIN.' : /same|different/i.test(String(err && err.message)) ? 'O PIN novo precisa ser diferente do atual.' : friendly(err));
+    } finally { $('chSubmit').disabled = false; }
+  }
   async function cancelRecovery() {
     if (!recoveryLocal && supa) { try { await supa.auth.signOut({ scope: 'local' }); } catch (_) {} }
     recoveryUser = ''; showView('login');
@@ -230,12 +263,15 @@
     $('authPinToggle').addEventListener('click', () => { const p = $('authPin'), reveal = p.type === 'password'; p.type = reveal ? 'text' : 'password'; $('authPinToggle').setAttribute('aria-pressed', String(reveal)); });
     $('authPin').addEventListener('input', ev => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 6); });
     $('authForgot').addEventListener('click', () => showView('forgot'));
+    $('authChange').addEventListener('click', () => { $('chUser').value = $('authUser').value; showView('change'); });
+    $('chBack').addEventListener('click', () => showView('login'));
+    $('changePinForm').addEventListener('submit', changePin);
     $('forgotBack').addEventListener('click', () => showView('login'));
     $('forgotForm').addEventListener('submit', sendResetLink);
     $('newPinForm').addEventListener('submit', saveNewPin);
     $('newPinCancel').addEventListener('click', cancelRecovery);
     $('forgotSim').addEventListener('click', () => openRecoveryView('', true));
-    ['newPin', 'newPin2'].forEach(id => $(id).addEventListener('input', ev => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 6); }));
+    ['newPin', 'newPin2', 'chOld', 'chNew', 'chNew2'].forEach(id => $(id).addEventListener('input', ev => { ev.target.value = ev.target.value.replace(/\D/g, '').slice(0, 6); }));
     const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
     if (!LOCAL_MODE && window.supabase) {
       supa = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'cm-local-sb-auth' } });

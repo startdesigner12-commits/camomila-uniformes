@@ -58,7 +58,16 @@
         <span class="pinwrap"><input id="authPin" class="pin" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" data-lpignore="true" required placeholder="••••••"><button type="button" id="authPinToggle" aria-label="Mostrar PIN" aria-pressed="false"><svg class="eye-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button></span>
       </label>
       <button class="primary" id="authSubmit" type="submit">ENTRAR</button>
-      <button type="button" class="linkbtn" id="authForgot">Esqueci o PIN</button>
+      <div class="auth-pinlinks"><button type="button" class="linkbtn" id="authChange">Trocar PIN</button><span aria-hidden="true">·</span><button type="button" class="linkbtn" id="authForgot">Esqueci o PIN</button></div>
+    </form>
+    <form id="changePinForm" hidden>
+      <div class="recover-head"><span class="recover-ico">🔁</span><h1>Trocar PIN</h1><p class="sub">Digite seu nome, o PIN que você usa hoje e escolha um PIN novo de 6 números.</p></div>
+      <label>Seu nome de usuário<input id="chUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: camila" required></label>
+      <label>PIN atual<input id="chOld" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required placeholder="••••••"></label>
+      <label>PIN novo<input id="chNew" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required placeholder="••••••"></label>
+      <label>Repita o PIN novo<input id="chNew2" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required placeholder="••••••"></label>
+      <button class="primary" id="chSubmit" type="submit">TROCAR PIN</button>
+      <button type="button" class="linkbtn" id="chBack">Voltar</button>
     </form>
     <form id="forgotForm" hidden>
       <div class="recover-head"><span class="recover-ico">✉️</span><h1>Esqueci o PIN</h1><p class="sub">Digite o e-mail que você cadastrou em Configurações › Minha conta. Vamos mandar um link para você criar um PIN novo.</p></div>
@@ -87,7 +96,7 @@
     <button class="brand" data-go="inicio" aria-label="Início"><img class="logo" src="assets/logo.png" alt="Camomila Uniformes"></button>
     <div class="switch" id="areaSwitch" role="group" aria-label="Área"></div>
     <nav class="nav" id="nav"></nav>
-    <div class="sidefoot"><span id="sideUser"></span><br><span id="sideToday"></span><div class="bycadu">START DESIGN · BY CADU · <span id="appVersion">1.10.2</span></div></div>
+    <div class="sidefoot"><span id="sideUser"></span><br><span id="sideToday"></span><div class="bycadu">START DESIGN · BY CADU · <span id="appVersion">1.10.3</span></div></div>
   </aside>
   <main class="main">
     <header class="top"><h2 id="pageTitle">Início</h2><div class="tools"><span class="sync" id="syncStatus">Conectando…</span><button class="bell" id="fsBtn" type="button" aria-label="Tela cheia" title="Tela cheia (F11)">⛶</button><button class="bell" id="bellBtn" aria-label="Avisos" data-go="avisos">🔔<span class="count" id="bellCount" hidden></span></button></div></header>

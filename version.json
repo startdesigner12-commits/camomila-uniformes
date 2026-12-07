@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.10.2",
-  "notes": "Nova aba Configurações › Recarregar créditos.",
+  "version": "1.10.3",
+  "notes": "Trocar PIN direto na tela de entrar.",
   "releases": [
+    {
+      "version": "1.10.3",
+      "date": "07/12/2026",
+      "changes": [
+        "Tela de entrar: novo \"Trocar PIN\". Digita o nome e o PIN atual, depois o PIN novo duas vezes para confirmar. Precisa de internet. Os outros aparelhos pedem o PIN novo na próxima entrada."
+      ]
+    },
     {
       "version": "1.10.2",
       "date": "07/12/2026",
@@ -391,7 +398,7 @@
     },
     {
       "path": "app.css",
-      "size": 47477
+      "size": 47590
     },
     {
       "path": "app.js",
@@ -399,7 +406,7 @@
     },
     {
       "path": "auth.js",
-      "size": 16370
+      "size": 18931
     },
     {
       "path": "cloud-sync.js",
@@ -419,7 +426,7 @@
     },
     {
       "path": "index.html",
-      "size": 11042
+      "size": 12276
     },
     {
       "path": "manifest.webmanifest",
@@ -494,5 +501,5 @@
       "size": 4855680
     }
   ],
-  "bytes": 5966155
+  "bytes": 5970063
 }

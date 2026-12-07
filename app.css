@@ -73,6 +73,7 @@ label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--mute
 .auth-card .primary{background:#f5c518;border-color:#f5c518;color:#2a2420;padding:13px;border-radius:13px;letter-spacing:1.5px;box-shadow:0 6px 18px rgba(224,173,0,.28)}.auth-card .primary:hover{filter:brightness(1.04)}
 .pinwrap{position:relative;display:block}.pinwrap input{padding-right:44px}.pinwrap button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;padding:6px;line-height:0;color:var(--muted,#888);cursor:pointer;border-radius:8px}.pinwrap button:hover{color:var(--text,#222)}.pinwrap .eye-off{display:none}.pinwrap button[aria-pressed=true] .eye-on{display:none}.pinwrap button[aria-pressed=true] .eye-off{display:inline}
 input::-ms-reveal,input::-ms-clear{display:none}
+.auth-pinlinks{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--muted);font-size:12px}
 .linkbtn{border:0;background:none;color:var(--muted);font-size:12px;padding:4px;justify-self:center}.linkbtn:hover{color:#4e8a10}
 .auth-links{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.auth-links button{border:0;background:none;color:var(--accent-ink,var(--accent));font-size:12px;padding:4px}
 #authMessage{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid #f0d27a;background:#fff8df;color:#7a5a00;font-size:12px}#authMessage[data-ok="1"]{border-color:#b9d99a;background:#f1f8e8;color:#3d6b12}
