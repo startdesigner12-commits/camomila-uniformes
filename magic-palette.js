@@ -61,7 +61,7 @@
     const minW = Math.max(o.minPx || 8, N * (o.minShare || 0.0015));
     let keep = C.map((_, j) => j).filter(j => W[j] >= minW);
     // tira tom secundário (bem menor e parecido com outro) e tom de passagem (no meio do caminho entre duas cores)
-    const btw = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2; if (L2 < 400) return false; const t = ((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1] + (c[2] - a[2]) * ab[2]) / L2; if (t < 0.08 || t > 0.92) return false; return (a[0] + ab[0] * t - c[0]) ** 2 + (a[1] + ab[1] * t - c[1]) ** 2 + (a[2] + ab[2] * t - c[2]) ** 2 < 81; };
+    const btw = (c, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2; if (L2 < 400) return false; const t = ((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1] + (c[2] - a[2]) * ab[2]) / L2; if (t < 0.08 || t > 0.92) return false; return (a[0] + ab[0] * t - c[0]) ** 2 + (a[1] + ab[1] * t - c[1]) ** 2 + (a[2] + ab[2] * t - c[2]) ** 2 < 169; };
     keep = keep.filter(j => !keep.some(i => i !== j && W[i] >= 4 * W[j] && d2(C[i], C[j]) < 22 * 22)
       && !keep.some(i => i !== j && W[i] > W[j] && keep.some(k => k !== j && k !== i && W[k] > W[j] * 0.5 && btw(C[j], C[i], C[k]))));
     // cor de cada grupo = mediana RGB dos seus pixels chapados (cor exata, sem escurecer)
@@ -69,8 +69,15 @@
       const rs = [], gs = [], bs = [];
       for (let i = 0; i < N; i++) if (alias[asg[i]] === j) { const q = flat[i] * 4; rs.push(d[q]); gs.push(d[q + 1]); bs.push(d[q + 2]); if (rs.length > 20000) break; }
       const med = a => { a.sort((x, y) => x - y); return a[a.length >> 1] || 0; };
-      return { rgb: [med(rs), med(gs), med(bs)], lab: C[j], share: W[j] / N };
+      let rgb = [med(rs), med(gs), med(bs)]; const mrgb = rgb.slice(); // mrgb = cor medida (para separar os pixels); rgb = cor final mostrada
+      // cor clara borrada (letra branca em fundo escuro): a cor real é a parte mais clara, não a média com o fundo
+      if (C[j][0] > 75 && rs.length > 20) { const idx = rs.map((_, i) => i).sort((x, y) => (rs[x] + gs[x] + bs[x]) - (rs[y] + gs[y] + bs[y])), k = idx[Math.floor(idx.length * 0.85)]; rgb = [rs[k], gs[k], bs[k]]; const L2 = lab(rgb[0], rgb[1], rgb[2]); if (L2[0] > 90 && Math.hypot(L2[1], L2[2]) < 12) rgb = [255, 255, 255]; }
+      // quase branco sem cor (branco com reflexo do fundo, JPG) = branco puro
+      if (C[j][0] > 90 && Math.hypot(C[j][1], C[j][2]) < 9) rgb = [255, 255, 255];
+      return { rgb, mrgb, lab: C[j], share: W[j] / N };
     });
+    // a cor mais clara de todas, quase sem cor e bem clara = era branco (foto escura/lavada não chega no branco)
+    if (out.length > 1) { const li = out.reduce((m, c, i) => (c.lab[0] > out[m].lab[0] ? i : m), 0), c = out[li]; const L3 = lab(c.rgb[0], c.rgb[1], c.rgb[2]); if (L3[0] > 78 && Math.hypot(L3[1], L3[2]) < 12) c.rgb = [255, 255, 255]; }
     return out.sort((a, b) => b.share - a.share);
   }
   root.CamomPalette = { extract, lab };

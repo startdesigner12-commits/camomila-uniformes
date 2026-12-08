@@ -78,6 +78,22 @@ function seededPalette(d, n, seeds, k) {
   return pal;
 }
 
+// Faixa fina grudada na beira da imagem (borda preta de print, sombra) → vira a cor vizinha
+function removeBorderStrips(lab, w, h) {
+  const n = lab.length, seen = new Uint8Array(n), st = [], lim = Math.max(3, Math.round(Math.min(w, h) * 0.015));
+  for (let s0 = 0; s0 < n; s0++) {
+    const v = lab[s0]; if (seen[s0] || v < 0) continue;
+    const px = []; let x0 = w, x1 = 0, y0 = h, y1 = 0; const nbc = new Map(); st.push(s0); seen[s0] = 1;
+    while (st.length) { const p = st.pop(); px.push(p); const x = p % w, y = (p / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) { if (q < 0) continue; const u = lab[q]; if (u === v) { if (!seen[q]) { seen[q] = 1; st.push(q); } } else if (u >= 0) nbc.set(u, (nbc.get(u) || 0) + 1); } }
+    const touches = x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1;
+    const thin = (x1 - x0 + 1) <= lim || (y1 - y0 + 1) <= lim;
+    if (!touches || !thin || px.length > n * 0.05) continue;
+    let bu = -1, bc = 0; nbc.forEach((k, u) => { if (k > bc) { bc = k; bu = u; } }); if (bu >= 0) for (const p of px) lab[p] = bu;
+  }
+  return lab;
+}
+
 // Lasquinhas: pedaço fino e pequeno de uma cor colado na beira de outra (anel de JPG: azul/amarelo na borda do vermelho) → vira a cor vizinha
 function removeSlivers(lab, w, h, thin, maxArea) {
   const n = lab.length, comp = new Int32Array(n).fill(-1), st = [];
@@ -106,11 +122,26 @@ function removeSlivers(lab, w, h, thin, maxArea) {
 function mapToPalette(d, n, pal, wDark) {
   // a cor mais escura (normalmente as linhas) ganha um pouco de peso: traço fino não some
   let dark = -1; if (wDark) { let lm = Infinity; pal.forEach((c, j) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; if (l < lm) { lm = l; dark = j; } }); }
-  const lab = new Int16Array(n);
+  const K = pal.length, lab = new Int16Array(n), cache = new Map();
+  // pixel de borda = mistura de DUAS cores (ex.: branco da letra + verde do fundo). Ele vai para uma dessas duas,
+  // nunca para uma terceira cor que por acaso fica perto da mistura (auréola dourada em volta da letra branca)
+  const pick = (r, g, b) => {
+    let bi = 0, bv = Infinity; for (let j = 0; j < K; j++) { const c = pal[j]; let v = dist2(r, g, b, c[0], c[1], c[2]); if (j === dark) v *= wDark; if (v < bv) { bv = v; bi = j; } }
+    if (K < 3 || bv < 30 * 30) return bi;
+    let best = bi, bs = bv * 0.45;
+    for (let a = 0; a < K; a++) for (let e = a + 1; e < K; e++) {
+      const A = pal[a], B = pal[e], ab0 = B[0] - A[0], ab1 = B[1] - A[1], ab2 = B[2] - A[2], L2 = ab0 * ab0 + ab1 * ab1 + ab2 * ab2; if (L2 < 2500) continue;
+      const t = ((r - A[0]) * ab0 + (g - A[1]) * ab1 + (b - A[2]) * ab2) / L2; if (t < 0.05 || t > 0.95) continue;
+      const q = dist2(r, g, b, A[0] + ab0 * t, A[1] + ab1 * t, A[2] + ab2 * t);
+      if (q < bs) { bs = q; best = t < 0.5 ? a : e; }
+    }
+    return best;
+  };
   for (let p = 0; p < n; p++) {
     const i = p * 4; if (d[i + 3] < 128) { lab[p] = -1; continue; }
-    let bi = 0, bv = Infinity; for (let j = 0; j < pal.length; j++) { const c = pal[j]; let v = dist2(d[i], d[i + 1], d[i + 2], c[0], c[1], c[2]); if (j === dark) v *= wDark; if (v < bv) { bv = v; bi = j; } }
-    lab[p] = bi;
+    const key = (d[i] >> 2) << 12 | (d[i + 1] >> 2) << 6 | (d[i + 2] >> 2);
+    let v = cache.get(key); if (v === undefined) { v = pick(d[i], d[i + 1], d[i + 2]); cache.set(key, v); }
+    lab[p] = v;
   }
   return lab;
 }
@@ -204,7 +235,7 @@ self.onmessage = e => {
     }
     prog('Separando as cores…', 35);
     // cores reais (achadas nas partes chapadas da imagem original); se pedirem mais cores, completa com k-means
-    let pal = opts.palette && opts.palette.length ? opts.palette : opts.seeds && opts.seeds.length ? seededPalette(d, n, opts.seeds, opts.colors) : quantize(d, n, opts.colors);
+    let pal = opts.palette && opts.palette.length ? opts.palette : opts.seeds && opts.seeds.length ? seededPalette(d, n, opts.seedMap && opts.seedMap.length === opts.seeds.length ? opts.seedMap : opts.seeds, opts.colors) : quantize(d, n, opts.colors);
     if (bgc) { // devolve os pixels de borda (meio-tom entre logo e fundo) para decidir no "meio do caminho"
       for (let p = 0; p < n; p++) d[p * 4 + 3] = 255;
       pal = pal.filter(c => dist2(c[0], c[1], c[2], bgc[0], bgc[1], bgc[2]) > 9 * 30 * 30);
@@ -218,6 +249,8 @@ self.onmessage = e => {
     }
     // com fundo chapado, as linhas finas da cor do fundo (veios, contornos internos) ganham um pouco de peso para não sumirem
     let lab = mapToPalette(d, n, bgc ? pal.concat([bgc]) : pal, pal.length + (bgc ? 1 : 0) >= 2 ? Math.max(0.55, 1 - 0.1 * (opts.lines || 0)) : 0);
+    // separou com a cor medida; mostra a cor final (ex.: branco lavado da foto → branco puro)
+    if (opts.seeds && opts.seedMap && opts.seeds.length === opts.seedMap.length) pal = pal.map(c => { const k = opts.seedMap.findIndex(m => m[0] === c[0] && m[1] === c[1] && m[2] === c[2]); return k >= 0 ? opts.seeds[k].slice() : c; });
     // cor exata de cada parte = o tom que mais aparece nela (a média escurece por causa das bordas borradas)
     if (!(opts.palette && opts.palette.length) && !(opts.seeds && opts.seeds.length)) { // com sementes as cores já são exatas (mediana das partes chapadas)
       const K = pal.length + (bgc ? 1 : 0), bins = Array.from({ length: K }, () => new Map());
@@ -248,6 +281,7 @@ self.onmessage = e => {
       const used = new Uint8Array(pal.length); for (const v of lab) if (v >= 0) used[v] = 1;
       if (used.some(u => !u)) { const map = new Int16Array(pal.length).fill(-1); let k = 0; pal.forEach((_, i) => { if (used[i]) map[i] = k++; }); lab = lab.map(v => (v < 0 ? -1 : map[v])); pal = pal.filter((_, i) => used[i]); }
     }
+    lab = removeBorderStrips(lab, w, h);
     if (pal.length > 2) lab = removeSlivers(lab, w, h, 0.6 * (opts.up || 1) + 0.4, n * 0.004);
     if (opts.smooth > 0) lab = modeFilter(lab, w, h, opts.smooth > 2 ? 2 : 1, opts.smooth > 1 ? 2 : 1);
     despeckle(lab, w, h, Math.round(opts.minArea));

@@ -216,8 +216,8 @@
   // cores-semente para a imagem usada (a da IA é mais nítida → recalcula nela)
   function seedsFor(img) {
     if (S.seedImg !== img) { const sp = seedsOf(img); if (!sp) return null; S.seedImg = img; S.seeds = sp; }
-    const out = (S.seeds || []).filter(p => !(O.removeBg && O.bgInside && p.bg)).map(p => p.rgb).concat((S.seeds || []).filter(p => O.removeBg && O.bgInside && p.bg).map(p => p.rgb));
-    return out;
+    const ord = (S.seeds || []).filter(p => !(O.removeBg && O.bgInside && p.bg)).concat((S.seeds || []).filter(p => O.removeBg && O.bgInside && p.bg));
+    return { show: ord.map(p => p.rgb), map: ord.map(p => p.mrgb || p.rgb) };
   }
   async function run() {
     if (!S.src) return;
@@ -231,17 +231,20 @@
     let cur = img, cw = img.width, ch = img.height;
     while (cw * 2 < w) { const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch * 2; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cur, 0, 0, t.width, t.height); cur = t; cw = t.width; ch = t.height; }
     // desfoque leve proporcional à ampliação: some o "degrau" dos pixels e o contorno vira curva lisa
+    // imagem sem transparência: pinta a cor da borda por baixo (o desfoque nas beiradas não puxa para preto/transparente)
+    const edge = isOpaque(img) ? bgColorOf(img) : null;
+    if (edge) { g.fillStyle = `rgb(${edge.join(',')})`; g.fillRect(0, 0, w, h); }
     if (O.clean > 0) g.filter = `blur(${(up * (0.12 + O.clean * 0.1)).toFixed(2)}px)`;
     g.drawImage(cur, 0, 0, w, h); g.filter = 'none';
     // recupera traços finos borrados (realce de contraste nas bordas) antes de separar as cores
-    if (O.lines > 0) { const c2 = c; const src = g.getImageData(0, 0, w, h), b = document.createElement('canvas'); b.width = w; b.height = h; const bg = b.getContext('2d'); bg.filter = `blur(${Math.max(1, up * 1.1).toFixed(2)}px)`; bg.drawImage(c2, 0, 0); const bl = bg.getImageData(0, 0, w, h).data, dd = src.data, a = O.lines * 0.55; for (let i = 0; i < dd.length; i += 4) for (let j = 0; j < 3; j++) dd[i + j] = dd[i + j] + a * (dd[i + j] - bl[i + j]); g.putImageData(src, 0, 0); }
+    if (O.lines > 0) { const c2 = c; const src = g.getImageData(0, 0, w, h), b = document.createElement('canvas'); b.width = w; b.height = h; const bg = b.getContext('2d'); if (edge) { bg.fillStyle = `rgb(${edge.join(',')})`; bg.fillRect(0, 0, w, h); } bg.filter = `blur(${Math.max(1, up * 1.1).toFixed(2)}px)`; bg.drawImage(c2, 0, 0); const bl = bg.getImageData(0, 0, w, h).data, dd = src.data, a = O.lines * 0.55; for (let i = 0; i < dd.length; i += 4) for (let j = 0; j < 3; j++) dd[i + j] = dd[i + j] + a * (dd[i + j] - bl[i + j]); g.putImageData(src, 0, 0); }
     const data = g.getImageData(0, 0, w, h);
     S.w = w; S.h = h; S.up = up;
     // retas só quando são retas mesmo (erro pequeno); curvas aceitam mais desvio = contorno liso
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
     // no passo ① (melhorar) o contorno segue o desenho bem de perto: nada de simplificar, só tirar o serrilhado
     const upMode = S.step === 'up';
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img), srcScale: up * (img.width / S.src.width) * (window.__mgSrcFactor || 1) };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: (S.sd = seedsFor(img)) && S.sd.show, seedMap: S.sd && S.sd.map, srcScale: up * (img.width / S.src.width) * (window.__mgSrcFactor || 1) };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }
@@ -427,6 +430,11 @@
       el.querySelector('[data-upout]').hidden = S.step !== 'up';
       el.querySelector('[data-upstats]').textContent = `${img.width}×${img.height} → ${W}×${H} px${O.ai && S.aiCanvas ? ` · ✦ IA (${((S.aiMs || 0) / 1000).toFixed(1)}s)` : ''}`;
     } catch (e) { setBusy(''); toast('Não consegui melhorar: ' + e.message); }
+  }
+  function isOpaque(img) {
+    const c = document.createElement('canvas'), sc = Math.min(1, 200 / Math.max(img.width, img.height)); c.width = Math.max(1, Math.round(img.width * sc)); c.height = Math.max(1, Math.round(img.height * sc));
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false; return true;
   }
   // cor do fundo chapado (moldura) ou null
   function bgColorOf(img) {

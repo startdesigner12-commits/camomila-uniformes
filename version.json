@@ -1,8 +1,19 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.13.0",
-  "notes": "Camom Magic: melhora primeiro, você aprova, depois vetoriza.",
+  "version": "1.14.0",
+  "notes": "Camom Magic treinado com 6 logos reais: sem auréola nas letras, brancos brancos, bordas limpas.",
   "releases": [
+    {
+      "version": "1.14.0",
+      "date": "07/12/2026",
+      "changes": [
+        "Camom Magic: a borda das letras (mistura da letra com o fundo) não vira mais uma terceira cor. Some a auréola dourada em volta das letras brancas.",
+        "Branco de foto lavada ou escura sai branco puro, sem afinar as letras finas.",
+        "Traço fino colorido borrado (o telhado da RR Decks) fica na cor certa, sem virar uma cor \"oliva\" falsa.",
+        "Corrigido: o fundo retangular às vezes virava quadrado e deixava faixas nas laterais.",
+        "Corrigido: faixas finas na beira da imagem."
+      ]
+    },
     {
       "version": "1.13.0",
       "date": "07/12/2026",
@@ -507,11 +518,11 @@
     },
     {
       "path": "magic.js",
-      "size": 47910
+      "size": 48790
     },
     {
       "path": "magic-worker.js",
-      "size": 18899
+      "size": 21612
     },
     {
       "path": "vendor/imagetracer.js",
@@ -519,7 +530,7 @@
     },
     {
       "path": "magic-engine.js",
-      "size": 39130
+      "size": 39790
     },
     {
       "path": "magic-ai.js",
@@ -531,8 +542,8 @@
     },
     {
       "path": "magic-palette.js",
-      "size": 5622
+      "size": 6701
     }
   ],
-  "bytes": 5991943
+  "bytes": 5997275
 }

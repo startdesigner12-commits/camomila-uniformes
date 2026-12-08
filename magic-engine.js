@@ -380,6 +380,10 @@
       else if (lineDev(trim(side(peaks[i], peaks[(i + 1) % m]))) > tol) return null;
     }
     if (!isStar && Math.abs(rv / R - Math.cos(Math.PI / m)) > 0.06) return null;
+    // polígono regular = lados do MESMO tamanho (um retângulo não vira quadrado)
+    if (!isStar) { const sides = peaks.map((pk, i) => { const q = p[peaks[(i + 1) % m]]; return Math.hypot(q[0] - p[pk][0], q[1] - p[pk][1]); }); if (spread(sides) > 0.06) return null; }
+    // forma encostada na beira da imagem (fundo inteiro) não é polígono de desenho
+    { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } if (o.W && (x0 < 3 || y0 < 3 || x1 > o.W - 4 || y1 > o.H - 4)) return null; }
     // tamanho certo: as pontas reais ficam um pouco além da ponta arredondada → usa o cruzamento dos lados
     let Rt = R, rt = rv;
     if (isStar) {
@@ -512,6 +516,7 @@
       for (let i = 0; i < lab.length; i++) { const v = lab[i]; if (v >= 0 && rank[v] >= r) m[i] = 1; }
       const f = gauss(m, w, h, o.sigma);
       const loops = contours(f, w, h).filter(lp => Math.abs(area(lp)) >= o.minArea);
+      o.W = w; o.H = h;
       const fitted = loops.map(lp => { const rp = resample(lp, o.step); return (o.shapes !== false && detectShape(rp, o)) || fitLoop(rp, o); });
       if (o.refine) globalCircles(fitted.filter(x => x.prims).flatMap(x => x.prims), o);
       const paths = fitted.map(x => (x.prims ? assemble(x.prims, x.p, x.cs, x.parts, o) : x));
