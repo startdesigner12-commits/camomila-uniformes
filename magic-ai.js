@@ -33,17 +33,21 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   }
 }`;
 
-  async function init() {
-    if (ready) return ready;
+  // modelos: 'logo' = Real-ESRGAN animevideo-v3 (treinado com desenho chapado: traço nítido, cor lisa) · 'geral' = general-x4v3 (fotos)
+  const MODELS = { logo: { file: 'vendor/esrgan-logo-x4.bin', body: 16 }, geral: { file: 'vendor/esrgan-x4.bin', body: 32 } };
+  let readyFor = '';
+  async function init(model = 'geral') {
+    if (ready && readyFor === model) return ready;
+    readyFor = model;
     ready = (async () => {
       if (!navigator.gpu) throw new Error('sem WebGPU');
       const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
       if (!adapter) throw new Error('sem placa de vídeo compatível');
       const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(adapter.limits.maxStorageBufferBindingSize, 256 * 1024 * 1024), maxBufferSize: Math.min(adapter.limits.maxBufferSize, 256 * 1024 * 1024) } });
-      const buf = await (await fetch('vendor/esrgan-x4.bin')).arrayBuffer();
+      const M = MODELS[model] || MODELS.geral, buf = await (await fetch(M.file)).arrayBuffer();
       const f = new Float32Array(buf);
       // camadas: 3→64 (+PReLU), 32× 64→64 (+PReLU), 64→48
-      const layers = [[1, 16]]; for (let i = 0; i < 32; i++) layers.push([16, 16]); layers.push([16, 12]);
+      const layers = [[1, 16]]; for (let i = 0; i < M.body; i++) layers.push([16, 16]); layers.push([16, 12]);
       let off = 0; const meta = layers.map(([ci4, co4]) => { const m = { ci4, co4, wOff: off / 4 }; off += co4 * ci4 * 9 * 16; m.bOff = off / 4; off += co4 * 4; m.aOff = off / 4; off += co4 * 4; return m; });
       if (off !== f.length) throw new Error('pesos da IA inválidos');
       const wBuf = device.createBuffer({ size: f.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }); device.queue.writeBuffer(wBuf, 0, f);
@@ -82,8 +86,8 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
   }
 
   // imagem (canvas ou img) → canvas 4× maior
-  async function upscale(img, onProgress) {
-    const ctx = await init();
+  async function upscale(img, onProgress, model) {
+    const ctx = await init(model || 'geral');
     const W0 = img.width, H0 = img.height;
     const c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
     const src = g.getImageData(0, 0, W0, H0).data;

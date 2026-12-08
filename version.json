@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.14.0",
-  "notes": "Camom Magic treinado com 6 logos reais: sem auréola nas letras, brancos brancos, bordas limpas.",
+  "version": "1.14.1",
+  "notes": "Camom Magic: fundo do vetor vai exatamente até a beira.",
   "releases": [
+    {
+      "version": "1.14.1",
+      "date": "08/12/2026",
+      "changes": [
+        "Camom Magic: quando a imagem tem fundo, o fundo do vetor vira um retângulo exato do tamanho da imagem, sem filete transparente na beira."
+      ]
+    },
     {
       "version": "1.14.0",
       "date": "07/12/2026",
@@ -518,7 +525,7 @@
     },
     {
       "path": "magic.js",
-      "size": 48790
+      "size": 48980
     },
     {
       "path": "magic-worker.js",
@@ -530,11 +537,11 @@
     },
     {
       "path": "magic-engine.js",
-      "size": 39790
+      "size": 40225
     },
     {
       "path": "magic-ai.js",
-      "size": 7548
+      "size": 7941
     },
     {
       "path": "vendor/esrgan-x4.bin",
@@ -545,5 +552,5 @@
       "size": 6701
     }
   ],
-  "bytes": 5997275
+  "bytes": 5998293
 }

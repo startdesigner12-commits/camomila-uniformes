@@ -510,7 +510,10 @@
     const order = [...Array(K).keys()].filter(k => cnt[k] > 0).sort((a, b) => cnt[b] - cnt[a]);
     const rank = new Int16Array(K).fill(-1); order.forEach((k, r) => { rank[k] = r; });
     const layers = [];
+    let opaqueAll = true; for (let i = 0; i < lab.length; i++) if (lab[i] < 0) { opaqueAll = false; break; }
     order.forEach((k, r) => {
+      // fundo que cobre a imagem inteira = retângulo exato da imagem (sem filete transparente na beira)
+      if (r === 0 && opaqueAll) { layers.push({ k, color: pal[k], paths: [{ start: [0, 0], segs: [['L', [w, 0]], ['L', [w, h]], ['L', [0, h]], ['L', [0, 0]]] }] }); if (o.progress) o.progress(1, order.length); return; }
       // máscara: esta cor + todas as que ficam por cima (assim esta passa por baixo delas)
       const m = new Float32Array(w * h);
       for (let i = 0; i < lab.length; i++) { const v = lab[i]; if (v >= 0 && rank[v] >= r) m[i] = 1; }

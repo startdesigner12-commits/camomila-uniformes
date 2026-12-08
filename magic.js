@@ -198,6 +198,8 @@
 
   // Amplia com suavização e manda para o motor.
   function ensureAI() {
+    const model = 'geral';
+    if (S.aiCanvas && S.aiModel !== model) S.aiCanvas = null; // trocou Logo ↔ Foto: refaz com a IA certa
     if (!O.ai || S.aiCanvas || !window.CamomAI || S.aiOff) return Promise.resolve();
     if (!S.aiPromise) S.aiPromise = doAI().finally(() => { S.aiPromise = null; });
     return S.aiPromise;
@@ -208,7 +210,8 @@
       let src = S.src; const long = Math.max(src.width, src.height);
       if (long > 1200) { const f = 1200 / long, t = document.createElement('canvas'); t.width = Math.round(src.width * f); t.height = Math.round(src.height * f); const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(src, 0, 0, t.width, t.height); src = t; }
       const t0 = performance.now();
-      S.aiCanvas = await window.CamomAI.upscale(src, f => setBusy(`✦ IA recuperando os detalhes… ${Math.round(f * 100)}%`, 2 + f * 60));
+      const model = 'geral';
+      S.aiCanvas = await window.CamomAI.upscale(src, f => setBusy(`✦ IA recuperando os detalhes… ${Math.round(f * 100)}%`, 2 + f * 60), model); S.aiModel = model;
       S.aiMs = performance.now() - t0;
     } catch (e) { S.aiOff = true; toast('A IA não rodou neste aparelho (' + e.message + '). Usei o modo normal.'); const box = el.querySelector('[data-aiopt]'); if (box) box.querySelector('small').textContent = 'Indisponível neste aparelho.'; }
     S.busy = false;
