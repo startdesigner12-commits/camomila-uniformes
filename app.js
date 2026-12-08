@@ -78,6 +78,44 @@
       m.el.querySelector('[data-x=ok]').onclick = () => { m.close(); resolve(true); };
     });
   }
+
+  // ---- Exclusão completa de pedido / OS (os valores do Início, Financeiro e Relatórios são recalculados na hora) ----
+  const money = v => C.brl(v);
+  function osOfOrder(o) { return (o.osId && find('os', o.osId)) || get('os').find(x => x.orderId === o.id) || null; }
+  function askDelete(title, lines, checks) {
+    return new Promise(resolve => {
+      const m = modal({ title, body: `<p><b>Tem certeza que deseja excluir?</b></p><ul class="del-list">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${checks.map((c, i) => `<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-c="${i}" ${c.on ? 'checked' : ''}> ${c.label}</label>`).join('')}<p class="hint" style="margin-top:10px">Os valores de vendido, recebido, a receber e lucro são recalculados automaticamente.</p>`,
+        footer: `<button data-x="no">Cancelar</button><button class="danger" data-x="ok">Sim, excluir</button>` });
+      m.el.querySelector('[data-x=no]').onclick = () => { m.close(); resolve(null); };
+      m.el.querySelector('[data-x=ok]').onclick = () => { const v = checks.map((_, i) => m.el.querySelector(`[data-c="${i}"]`).checked); m.close(); resolve(v); };
+    });
+  }
+  function unlinkQuote(qid, field) { const q = qid && find('quotes', qid); if (!q) return; if (field === 'orderId') { delete q.orderId; if (q.status === 'aprovado') q.status = 'pendente'; } else delete q.osId; q.updatedAt = new Date().toISOString(); upsert('quotes', q); }
+  async function deleteOrder(id) {
+    const o = find('orders', id); if (!o) return false;
+    const pays = get('payments').filter(p => p.refType === 'order' && p.refId === id), paid = pays.reduce((a, p) => a + Number(p.amount || p.value || 0), 0), os = osOfOrder(o);
+    const lines = [`Pedido <b>#${o.number}</b> de <b>${esc(clientName(o.clientId))}</b>`];
+    if (pays.length) lines.push(`${pays.length} pagamento(s) desse pedido (${money(paid)})`);
+    if (o.quoteId && find('quotes', o.quoteId)) lines.push('O orçamento ligado volta para "pendente" (ele não é apagado)');
+    const checks = os ? [{ label: `Excluir também a ordem de serviço <b>${osNum(os.number)}</b>`, on: true }] : [];
+    const ans = await askDelete('Excluir pedido', lines, checks); if (!ans) return false;
+    removeById('orders', id);
+    if (pays.length) put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === id)));
+    if (os) { if (ans[0]) { removeById('os', os.id); if (os.quoteId) unlinkQuote(os.quoteId, 'osId'); } else { const x = find('os', os.id); if (x) { delete x.orderId; upsert('os', x); } } }
+    unlinkQuote(o.quoteId, 'orderId');
+    toast(`Pedido #${o.number} excluído${os && ans[0] ? ' com a OS' : ''}. Valores recalculados.`);
+    return true;
+  }
+  async function deleteOS(id) {
+    const o = find('os', id); if (!o) return false;
+    const ord = o.orderId && find('orders', o.orderId);
+    const checks = ord ? [{ label: `Excluir também o pedido <b>#${ord.number}</b> e os pagamentos dele`, on: false }] : [];
+    const ans = await askDelete('Excluir ordem de serviço', [`Ordem de serviço <b>${osNum(o.number)}</b> de <b>${esc(clientName(o.clientId))}</b>`], checks); if (!ans) return false;
+    removeById('os', id); if (o.quoteId) unlinkQuote(o.quoteId, 'osId');
+    if (ord) { if (ans[0]) { removeById('orders', ord.id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === ord.id))); unlinkQuote(ord.quoteId, 'orderId'); } else { const x = find('orders', ord.id); if (x && x.osId === id) { delete x.osId; upsert('orders', x); } } }
+    toast(`OS ${osNum(o.number)} excluída${ord && ans[0] ? ' com o pedido' : ''}. Valores recalculados.`);
+    return true;
+  }
   const stack = [];
   // ---- Rascunho automático dos formulários (pedido, orçamento, OS) ----
   // Guarda tudo o que foi digitado só neste aparelho ("cm-local-"). Fechou sem salvar? Ao abrir de novo, volta tudo.
@@ -577,7 +615,7 @@
     m.q('[data-x=save]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); toast(`OS ${osNum(o.number)} salva.`); } };
     m.q('[data-x=print]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); osPdf(o.id); } };
     m.q('[data-x=to-order]').onclick = () => { if (save()) { m.clearDraft(); m.close(); osToOrder(o.id); } };
-    if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox(`Excluir a OS ${osNum(o.number)}?`)) { m.clearDraft(); removeById('os', o.id); m.close(); render(); } };
+    if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await deleteOS(o.id)) { m.clearDraft(); m.close(); render(); } };
   }
   function osPdf(id) {
     const o = find('os', id); if (!o) return;
@@ -770,7 +808,7 @@
     m.q('[data-x=to-os]').onclick = () => { try { doSave(); } catch (e) { return toast(e.message); } m.clearDraft(); m.close(); orderToOS(o.id); };
     m.q('[data-x=cancel]').onclick = m.close;
     if (existing) {
-      m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Excluir este pedido e os pagamentos dele?')) { m.clearDraft(); removeById('orders', o.id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === o.id))); m.close(); render(); } };
+      m.q('[data-x=del]').onclick = async () => { if (await deleteOrder(o.id)) { m.clearDraft(); m.close(); render(); } };
       m.q('[data-x=pay]').onclick = () => { try { doSave(); } catch (e) { return toast(e.message); } m.clearDraft(); m.close(); openPayment({ clientId: o.clientId, refType: 'order', refId: o.id, after: () => openOrder(o.id) }); };
       m.qa('[data-x=pay-del]').forEach(b => b.onclick = async () => { if (await confirmBox('Apagar este pagamento?')) { removeById('payments', b.dataset.id); m.close(); openOrder(o.id); } });
     }
@@ -1203,7 +1241,7 @@
       case 'more': return openMore();
       case 'prod-tab': ui.prodTab = a.dataset.tab; return render();
       case 'ord-period': ui.ordPeriod = a.dataset.p; return render();
-      case 'order-del': { e.stopPropagation(); const o = find('orders', id); if (!o) return; confirmBox(`Excluir o pedido #${o.number} de ${clientName(o.clientId)} e os pagamentos dele?`).then(ok => { if (!ok) return; removeById('orders', id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === id))); render(); toast('Pedido excluído.'); }); return; }
+      case 'order-del': { e.stopPropagation(); deleteOrder(id).then(ok => { if (ok) render(); }); return; }
       case 'fin-tab': ui.finTab = a.dataset.tab; return ui.page === 'financeiro' ? render() : go('financeiro');
       case 'cfg-tab': ui.cfgTab = a.dataset.tab; return ui.page === 'config' ? render() : go('config');
       case 'month': { const ym = ui.month || monthOf(today()); ui.month = (Number(a.dataset.d) > 0 ? C.shift(ym + '-28', 5) : C.shift(ym + '-01', -1)).slice(0, 7); return render(); }
@@ -1221,7 +1259,7 @@
       case 'os-filter': ui.osFilter = a.dataset.f; return render();
       case 'os-pdf': e.stopPropagation(); return osPdf(id);
       case 'os-view': try { localStorage.setItem('cm-local-os-view', a.dataset.v); } catch (_) {} return render();
-      case 'os-del': { e.stopPropagation(); const o = find('os', id); if (!o) return; confirmBox(`Excluir a OS ${osNum(o.number)}?`).then(ok => { if (ok) { removeById('os', id); render(); toast('OS excluída.'); } }); return; }
+      case 'os-del': { e.stopPropagation(); deleteOS(id).then(ok => { if (ok) render(); }); return; }
       case 'os-dup': e.stopPropagation(); return duplicateOS(id);
       case 'os-to-order': e.stopPropagation(); return osToOrder(id);
       case 'os-order': { e.stopPropagation(); const o = find('os', id); return o && o.orderId && find('orders', o.orderId) ? openOrder(o.orderId) : toast('O pedido desta OS foi excluído.'); }

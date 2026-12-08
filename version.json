@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.14.1",
-  "notes": "Camom Magic: fundo do vetor vai exatamente até a beira.",
+  "version": "1.15.0",
+  "notes": "Excluir pedido e OS completo, e correção da sincronização entre PC e celular.",
   "releases": [
+    {
+      "version": "1.15.0",
+      "date": "08/12/2026",
+      "changes": [
+        "Excluir pedido: pergunta \"Tem certeza que deseja excluir?\" e mostra o que sai junto (pagamentos e valor). Tem a opção de excluir também a ordem de serviço, que vem marcada. O orçamento volta para \"pendente\".",
+        "Excluir OS: pergunta antes e tem a opção de excluir também o pedido e os pagamentos.",
+        "Depois de excluir, Início, Financeiro e Relatórios recalculam tudo na hora (vendido, recebido, a receber, lucro).",
+        "Corrigido: um pedido excluído no PC podia voltar quando o celular da loja salvava algo com a lista antiga, e vice-versa. Agora cada aparelho junta as mudanças registro por registro antes de enviar."
+      ]
+    },
     {
       "version": "1.14.1",
       "date": "08/12/2026",
@@ -449,7 +459,7 @@
     },
     {
       "path": "app.js",
-      "size": 161446
+      "size": 164550
     },
     {
       "path": "auth.js",
@@ -457,7 +467,7 @@
     },
     {
       "path": "cloud-sync.js",
-      "size": 11015
+      "size": 12285
     },
     {
       "path": "config.js",
@@ -552,5 +562,5 @@
       "size": 6701
     }
   ],
-  "bytes": 5998293
+  "bytes": 6002667
 }

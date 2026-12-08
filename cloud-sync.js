@@ -61,7 +61,24 @@
   async function flush() {
     if (!ready || !pending.size) return;
     const changes = [...pending]; pending.clear();
-    const upserts = changes.filter(([, v]) => v !== null).map(([record_key, record_value]) => ({ workspace, record_key, record_value }));
+    let upserts = changes.filter(([, v]) => v !== null).map(([record_key, record_value]) => ({ workspace, record_key, record_value }));
+    // Junta registro por registro com o que está na nuvem antes de enviar: se este aparelho estava com a lista antiga
+    // (ex.: o celular não viu que o PC excluiu um pedido), ele não manda a lista velha inteira de volta.
+    try {
+      const dirty = readDirty(), lists = upserts.filter(u => dirty[u.record_key] && dirty[u.record_key] !== true);
+      if (lists.length) {
+        const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).in('record_key', lists.map(u => u.record_key));
+        if (!error && data) {
+          const remote = new Map(data.map(r => [r.record_key, r.record_value]));
+          upserts = upserts.map(u => {
+            const info = dirty[u.record_key]; if (!info || info === true || !remote.has(u.record_key)) return u;
+            const merged = mergeRecords(remote.get(u.record_key), u.record_value, info);
+            if (merged !== u.record_value && rawGet(u.record_key) === u.record_value) { applyingRemote = true; try { localStorage.setItem(u.record_key, merged); } finally { applyingRemote = false; } setTimeout(rerender, 0); }
+            return { ...u, record_value: merged };
+          });
+        }
+      }
+    } catch (e) { console.warn('Junção antes de enviar:', e); }
     const removals = changes.filter(([, v]) => v === null).map(([k]) => k);
     try {
       if (upserts.length) { const { error } = await client.from(TABLE).upsert(upserts, { onConflict: 'workspace,record_key' }); if (error) throw error; }
