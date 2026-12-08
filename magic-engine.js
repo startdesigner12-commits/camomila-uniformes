@@ -151,9 +151,9 @@
   // Contorno fechado → curvas. Retas viram linha reta de verdade.
   // Deixa o canto pontudo de novo: cruza as retas dos dois lados (o alisamento tinha arredondado a ponta)
   function sharpen(p, cs, k) {
-    const n = p.length, fitDir = (from, to) => { const a = p[(from + n) % n], b = p[(to + n) % n]; return [a, norm(sub(b, a))]; };
+    const n = p.length, fitDir = (from, to) => { const a = p[((from % n) + n) % n], b = p[((to % n) + n) % n]; return [a, norm(sub(b, a))]; };
     // o lado é reto? (só aí faz sentido esticar até a ponta)
-    const straight = (from, to) => { const a = p[(from + n) % n], b = p[(to + n) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let m = 0; for (let j = from; j !== to; j += from < to ? 1 : -1) { const q = p[(j + n) % n]; m = Math.max(m, Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / L); } return m < Math.max(0.6, L * 0.035); };
+    const straight = (from, to) => { const a = p[((from % n) + n) % n], b = p[((to % n) + n) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let m = 0; for (let j = from; j !== to; j += from < to ? 1 : -1) { const q = p[((j % n) + n) % n]; m = Math.max(m, Math.abs((b[0] - a[0]) * (a[1] - q[1]) - (a[0] - q[0]) * (b[1] - a[1])) / L); } return m < Math.max(0.6, L * 0.035); };
     for (const c of cs) {
       if (!straight(c - 3 * k, c - k) || !straight(c + k, c + 3 * k)) continue;
       const [a1, d1] = fitDir(c - 3 * k, c - k), [a2, d2] = fitDir(c + 3 * k, c + k);
@@ -239,8 +239,11 @@
   function arcBez(c, R, A, B, M, out) {
     const a0 = Math.atan2(A[1] - c[1], A[0] - c[0]), a1 = Math.atan2(B[1] - c[1], B[0] - c[0]), am = Math.atan2(M[1] - c[1], M[0] - c[0]);
     const norm2 = x => { while (x <= -Math.PI) x += 2 * Math.PI; while (x > Math.PI) x -= 2 * Math.PI; return x; };
-    let sw = norm2(a1 - a0); const toM = norm2(am - a0);
-    if (Math.sign(toM) !== Math.sign(sw) || Math.abs(toM) > Math.abs(sw)) sw = sw > 0 ? sw - 2 * Math.PI : sw + 2 * Math.PI;
+    let sw = norm2(a1 - a0);
+    if (out.pts) { // sentido e tamanho do arco = o que o próprio trecho percorre (evita virar um círculo quase inteiro)
+      let t = 0; const P = out.pts; for (let i = 1; i < P.length; i++) t += norm2(Math.atan2(P[i][1] - c[1], P[i][0] - c[0]) - Math.atan2(P[i - 1][1] - c[1], P[i - 1][0] - c[0]));
+      const alt = sw > 0 ? sw - 2 * Math.PI : sw + 2 * Math.PI; sw = Math.abs(sw - t) <= Math.abs(alt - t) ? sw : alt;
+    } else { const toM = norm2(am - a0); if (Math.sign(toM) !== Math.sign(sw) || Math.abs(toM) > Math.abs(sw)) sw = sw > 0 ? sw - 2 * Math.PI : sw + 2 * Math.PI; }
     const nseg = Math.max(1, Math.ceil(Math.abs(sw) / (Math.PI / 2) - 1e-6)), st = sw / nseg, k = 4 / 3 * Math.tan(st / 4);
     let prev = A, pa = a0;
     for (let i = 1; i <= nseg; i++) {
@@ -251,8 +254,45 @@
     }
   }
 
+
+  // Douglas-Peucker num contorno fechado → vértices; vértice entre dois lados retos e com dobra forte = canto
+  function dpCorners(p, o) {
+    const n = p.length; if (n < 12) return [];
+    const eps = 0.75 * o.up, minSide = 2.2 * o.up;
+    let a = 0, b = 0, far = 0; for (let i = 0; i < n; i += 2) { const d = (p[i][0] - p[0][0]) ** 2 + (p[i][1] - p[0][1]) ** 2; if (d > far) { far = d; b = i; } }
+    const keep = new Uint8Array(n); keep[a] = keep[b] = 1;
+    const rec = (i, j) => { // i→j andando para frente
+      const A = p[i], B = p[j % n], L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; let md = 0, mi = -1;
+      for (let k = i + 1; k < j; k++) { const q = p[k % n], d = Math.abs((B[0] - A[0]) * (A[1] - q[1]) - (A[0] - q[0]) * (B[1] - A[1])) / L; if (d > md) { md = d; mi = k; } }
+      if (md > eps && mi > 0) { keep[mi % n] = 1; rec(i, mi); rec(mi, j); }
+    };
+    rec(a, b); rec(b, a + n);
+    const v = []; for (let i = 0; i < n; i++) if (keep[i]) v.push(i);
+    const m = v.length; if (m < 3) return [];
+    const out = [];
+    for (let k = 0; k < m; k++) {
+      const i0 = v[(k - 1 + m) % m], i1 = v[k], i2 = v[(k + 1) % m];
+      const P0 = p[i0], P1 = p[i1], P2 = p[i2];
+      const l1 = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), l2 = Math.hypot(P2[0] - P1[0], P2[1] - P1[1]);
+      let t = Math.abs(Math.atan2(P2[1] - P1[1], P2[0] - P1[0]) - Math.atan2(P1[1] - P0[1], P1[0] - P0[0])); if (t > Math.PI) t = 2 * Math.PI - t;
+      const deg = t * 180 / Math.PI;
+      if (!((l1 >= minSide && l2 >= minSide && deg >= 38) || (Math.min(l1, l2) >= minSide * 0.6 && deg >= 75))) continue;
+      // os dois lados precisam ser retos de verdade (numa curva, como no S, o contorno simplificado também faz "cantos")
+      const seg = (i, j) => { const r = []; for (let k = i; k !== j; k = (k + 1) % n) r.push(p[k]); r.push(p[j]); return r; };
+      const s1 = seg(i0, i1), s2 = seg(i1, i2), cut = (q, fromEnd) => { const k = Math.floor(q.length * 0.3); return fromEnd ? q.slice(0, q.length - k) : q.slice(k); };
+      const d1 = s1.length > 4 ? lineFit(cut(s1, true)).dev : 0, d2 = s2.length > 4 ? lineFit(cut(s2, false)).dev : 0;
+      if (d1 <= eps * 0.18 && d2 <= eps * 0.18) out.push(i1);
+    }
+    return out;
+  }
   function fitLoop(p, o) {
+    if (p.length < o.cornerK * 4) o = Object.assign({}, o, { cornerK: Math.max(2, Math.floor(p.length / 4)), tanK: Math.max(1, Math.min(o.tanK, Math.floor(p.length / 6))) });
     const n = p.length, cs = findCorners(p, o.cornerK, o.cornerDeg);
+    // cantos arredondados pela baixa resolução (quina do F, do L…): acha pelo contorno simplificado
+    if (o.dpCorners !== false && o.up) {
+      for (const i of dpCorners(p, o)) if (!cs.some(j => { const d = Math.abs(i - j); return Math.min(d, n - d) <= o.cornerK; })) cs.push(i);
+      cs.sort((a, b) => a - b);
+    }
     if (cs.length) sharpen(p, cs, Math.max(2, Math.round(o.cornerK * 0.8)));
     let parts;
     if (cs.length) {
@@ -261,7 +301,9 @@
       const h = Math.floor(n / 2); parts = [p.slice(0, h + 1), p.slice(h).concat([p[0]])];
     }
     if (o.refine && o.stage !== 'assemble') {
-      let prims = []; parts.forEach(pts => { if (pts.length >= 2) prims.push(...decompose(pts, o, 0)); });
+      // lado comprido entre dois cantos, quase reto (desvio de ~1 pixel da imagem original) = reta (haste do F, base do L)
+      const longStraight = pts => { if (!cs.length || !o.up || pts.length < 5 * o.up) return null; const f = lineFit(pts); if (f.dev > 0.3 * o.up) return null; const cf = circleFit(pts), L = plen(pts); if (cf && cf.R > 0 && L * L / (8 * cf.R) > 0.35 * o.up && cf.dev < f.dev * 0.5) return null; return f; };
+      let prims = []; parts.forEach(pts => { if (pts.length < 2) return; const f = longStraight(pts); if (f) prims.push({ t: 'L', pts, fit: f }); else prims.push(...decompose(pts, o, 0)); });
       // pedacinhos minúsculos entre duas partes (sobra de canto) somem: as vizinhas se encontram direto
       if (prims.length > 3) prims = prims.filter((q, i) => { const a = prims[(i + prims.length - 1) % prims.length], b = prims[(i + 1) % prims.length]; return !(plen(q.pts) < o.minLine * 0.9 && (a.t === 'L' || b.t === 'L')); });
       // retas seguidas quase na mesma direção viram uma reta só
@@ -273,10 +315,93 @@
     return assemble(null, p, cs, parts, o);
   }
 
+
+  // ---- Formas inteiras: se o contorno todo é um círculo, um polígono regular ou uma estrela, troca pela forma perfeita ----
+  const K4 = 0.5522847498;
+  function circlePath(c, R) {
+    const [x, y] = c, k = K4 * R;
+    return { start: [x + R, y], segs: [['C', [x + R, y + k], [x + k, y + R], [x, y + R]], ['C', [x - k, y + R], [x - R, y + k], [x - R, y]], ['C', [x - R, y - k], [x - k, y - R], [x, y - R]], ['C', [x + k, y - R], [x + R, y - k], [x + R, y]]], shape: 'circle' };
+  }
+  function centroid(p) { let A = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], f = a[0] * b[1] - b[0] * a[1]; A += f; cx += (a[0] + b[0]) * f; cy += (a[1] + b[1]) * f; } return A ? [cx / (3 * A), cy / (3 * A)] : p[0]; }
+  function wrap(a) { while (a <= -Math.PI) a += 2 * Math.PI; while (a > Math.PI) a -= 2 * Math.PI; return a; }
+  function regular(c, R, r, m, phi, star) { // vértices de polígono regular (m lados) ou estrela (m pontas)
+    const v = [], N = star ? 2 * m : m;
+    for (let i = 0; i < N; i++) { const a = phi + i * 2 * Math.PI / N, rr = star && i % 2 ? r : R; v.push([c[0] + rr * Math.cos(a), c[1] + rr * Math.sin(a)]); }
+    return v;
+  }
+  function polyPath(v, kind) { return { start: v[v.length - 1], segs: v.map(q => ['L', q]), shape: kind }; }
+  function snapPhi(phi, step) { // uma ponta reta para cima (ou um lado reto embaixo) quando está quase
+    const up = -Math.PI / 2; for (let j = -12; j <= 12; j++) { const t = up + j * step; if (Math.abs(wrap(phi - t)) < 4 * Math.PI / 180) return t; } return phi;
+  }
+  function detectShape(p, o) {
+    const n = p.length; if (n < 24) return null;
+    const ar = Math.abs(area(p)); if (ar < 60) return null;
+    // 1) círculo
+    const cf = circleFit(p);
+    if (cf && cf.R > 3) {
+      let s2 = 0, mx = 0; for (const q of p) { const e = Math.hypot(q[0] - cf.c[0], q[1] - cf.c[1]) - cf.R; s2 += e * e; mx = Math.max(mx, Math.abs(e)); }
+      const rms = Math.sqrt(s2 / n);
+      // e precisa ser o círculo INTEIRO (área de círculo), não uma lasquinha fina ao longo de um arco
+      if (rms < Math.max(0.35, 0.012 * cf.R) && mx < Math.max(1, 0.04 * cf.R) && Math.abs(ar / (Math.PI * cf.R * cf.R) - 1) < 0.08) return circlePath(cf.c, cf.R);
+    }
+    // 2) polígono regular / estrela: pontas = picos do raio (distância ao centro), vales = mínimos entre picos
+    const c = centroid(p), r0 = p.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]));
+    const r = r0.map((_, i) => (r0[(i - 1 + n) % n] + 2 * r0[i] + r0[(i + 1) % n]) / 4);
+    const Rm = Math.max(...r), win = Math.max(2, Math.round(n / 50));
+    let peaks = [];
+    for (let i = 0; i < n; i++) { let ok = true; for (let d = 1; d <= win; d++) if (r[(i + d) % n] > r[i] || r[(i - d + n) % n] > r[i]) { ok = false; break; } if (ok && (!peaks.length || i - peaks[peaks.length - 1] > win)) peaks.push(i); }
+    if (peaks.length > 1 && peaks[0] + n - peaks[peaks.length - 1] <= win) peaks.pop();
+    const valley = (a, b) => { let bi = a, bv = Infinity; for (let j = a; j !== b; j = (j + 1) % n) if (r[j] < bv) { bv = r[j]; bi = j; } return bi; };
+    // só picos com destaque (some ondulação pequena)
+    for (let it = 0; it < 3 && peaks.length > 2; it++) {
+      const keep = peaks.filter((pk, i) => { const a = peaks[(i - 1 + peaks.length) % peaks.length], b = peaks[(i + 1) % peaks.length]; return r[pk] - Math.max(r[valley(a, pk)], r[valley(pk, b)]) > 0.06 * Rm; });
+      if (keep.length === peaks.length) break; peaks = keep;
+    }
+    const m = peaks.length; if (m < 3 || m > 12) return null;
+    const vals = peaks.map((pk, i) => valley(pk, peaks[(i + 1) % m]));
+    const ang = i => Math.atan2(p[i][1] - c[1], p[i][0] - c[0]);
+    const sgn = area(p) > 0 ? 1 : -1;
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const spread = a => { const mm = mean(a); return Math.max(...a.map(x => Math.abs(x - mm))) / (mm || 1); };
+    const even = peaks.every((pk, i) => { let g = sgn * (ang(peaks[(i + 1) % m]) - ang(pk)); g = ((g % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); return Math.abs(g - 2 * Math.PI / m) < 7 * Math.PI / 180; });
+    const RP = peaks.map(i => r0[i]), RV = vals.map(i => r0[i]);
+    if (!even || spread(RP) > 0.08) return null;
+    const R = mean(RP), rv = mean(RV);
+    // pontas de baixa resolução ficam arredondadas: a ponta de verdade é onde os lados retos se cruzam
+    const side = (a, b) => { const pts = []; for (let j = a; j !== b; j = (j + 1) % n) pts.push(p[j]); return pts; };
+    const trim = pts => { const k = Math.floor(pts.length * 0.2); return pts.slice(k, pts.length - k); };
+    const lineDev = pts => { if (pts.length < 3) return 0; const f = lineFit(pts); return f.dev; };
+    // estrela: lados retos ponta→vale e vale→ponta
+    const isStar = rv / R < Math.cos(Math.PI / m) * 0.9;
+    if (isStar && spread(RV) > 0.14) return null;
+    const tol = Math.max(1.2, 0.04 * R);
+    for (let i = 0; i < m; i++) {
+      if (isStar) { if (lineDev(trim(side(peaks[i], vals[i]))) > tol || lineDev(trim(side(vals[i], peaks[(i + 1) % m]))) > tol) return null; }
+      else if (lineDev(trim(side(peaks[i], peaks[(i + 1) % m]))) > tol) return null;
+    }
+    if (!isStar && Math.abs(rv / R - Math.cos(Math.PI / m)) > 0.06) return null;
+    // tamanho certo: as pontas reais ficam um pouco além da ponta arredondada → usa o cruzamento dos lados
+    let Rt = R, rt = rv;
+    if (isStar) {
+      const tips = [];
+      for (let i = 0; i < m; i++) { const A = lineFit(trim(side(vals[(i - 1 + m) % m], peaks[i]))), B = lineFit(trim(side(peaks[i], vals[i]))), X = interLines(A, B); if (X) tips.push(Math.hypot(X[0] - c[0], X[1] - c[1])); }
+      if (tips.length === m && spread(tips) < 0.1) Rt = mean(tips);
+      const vs = [];
+      for (let i = 0; i < m; i++) { const A = lineFit(trim(side(peaks[i], vals[i]))), B = lineFit(trim(side(vals[i], peaks[(i + 1) % m]))), X = interLines(A, B); if (X) vs.push(Math.hypot(X[0] - c[0], X[1] - c[1])); }
+      if (vs.length === m && spread(vs) < 0.15) rt = mean(vs);
+    }
+    const a0 = peaks.map((pk, i) => ang(pk) - sgn * i * 2 * Math.PI / m);
+    const phi = Math.atan2(mean(a0.map(Math.sin)), mean(a0.map(Math.cos)));
+    let v = regular(c, Rt, rt, m, snapPhi(phi, 2 * Math.PI / m), isStar);
+    if (sgn < 0) v = v.reverse();
+    return polyPath(v, isStar ? 'star' : 'polygon');
+  }
+
   // Círculos que se repetem em vários pedaços (ex.: o aro cortado pelas listras) viram UM círculo só, exato
   function globalCircles(all, o) {
     const tolOf = c => Math.max(o.arcTol * 2, c.R * 0.006 + 1);
-    const fits = (q, c) => { const tol = tolOf(c); let dev = 0; for (const [x, y] of q.pts) { const d = Math.abs(Math.hypot(x - c.c[0], y - c.c[1]) - c.R); if (d > dev) { dev = d; if (dev > tol) return -1; } } return dev; };
+    const span = (q, c) => { let t = 0; for (let i = 1; i < q.pts.length; i++) { let d = Math.atan2(q.pts[i][1] - c.c[1], q.pts[i][0] - c.c[0]) - Math.atan2(q.pts[i - 1][1] - c.c[1], q.pts[i - 1][0] - c.c[0]); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; t += d; } return Math.abs(t) * 180 / Math.PI; };
+    const fits = (q, c) => { const tol = tolOf(c); let dev = 0; for (const [x, y] of q.pts) { const d = Math.abs(Math.hypot(x - c.c[0], y - c.c[1]) - c.R); if (d > dev) { dev = d; if (dev > tol) return -1; } } const sp = span(q, c); return sp < 4 || sp > 300 ? -1 : dev; };
     let pool = all.filter(q => q.pts.length >= 6);
     const cands = [];
     for (const q of pool) { if (q.pts.length < 8) continue; const cf = circleFit(q.pts); if (cf && cf.dev <= o.arcTol * 1.2 && cf.R > 6 && cf.R < 4000) cands.push(cf); }
@@ -341,7 +466,7 @@
           const A = J[(i + N - 1) % N], B = J[i];
           if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 0.05) return;
           if (q.t === 'L') segs.push(['L', B]);
-          else if (q.t === 'A') arcBez(q.fit.c, q.fit.R, A, B, q.pts[q.pts.length >> 1], segs);
+          else if (q.t === 'A') { segs.pts = q.pts; arcBez(q.fit.c, q.fit.R, A, B, q.pts[q.pts.length >> 1], segs); delete segs.pts; }
           else {
             const pts = q.pts.slice(); pts[0] = A; pts[pts.length - 1] = B;
             const prv = prims[(i + N - 1) % N], nxt = prims[(i + 1) % N];
@@ -387,7 +512,7 @@
       for (let i = 0; i < lab.length; i++) { const v = lab[i]; if (v >= 0 && rank[v] >= r) m[i] = 1; }
       const f = gauss(m, w, h, o.sigma);
       const loops = contours(f, w, h).filter(lp => Math.abs(area(lp)) >= o.minArea);
-      const fitted = loops.map(lp => fitLoop(resample(lp, o.step), o));
+      const fitted = loops.map(lp => { const rp = resample(lp, o.step); return (o.shapes !== false && detectShape(rp, o)) || fitLoop(rp, o); });
       if (o.refine) globalCircles(fitted.filter(x => x.prims).flatMap(x => x.prims), o);
       const paths = fitted.map(x => (x.prims ? assemble(x.prims, x.p, x.cs, x.parts, o) : x));
       if (paths.length) layers.push({ k, color: pal[k], paths });

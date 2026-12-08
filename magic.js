@@ -239,7 +239,7 @@
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
     // no passo ① (melhorar) o contorno segue o desenho bem de perto: nada de simplificar, só tirar o serrilhado
     const upMode = S.step === 'up';
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img) };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img), srcScale: up * (img.width / S.src.width) * (window.__mgSrcFactor || 1) };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }

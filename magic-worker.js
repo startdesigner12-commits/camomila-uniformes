@@ -219,7 +219,7 @@ self.onmessage = e => {
     // com fundo chapado, as linhas finas da cor do fundo (veios, contornos internos) ganham um pouco de peso para não sumirem
     let lab = mapToPalette(d, n, bgc ? pal.concat([bgc]) : pal, pal.length + (bgc ? 1 : 0) >= 2 ? Math.max(0.55, 1 - 0.1 * (opts.lines || 0)) : 0);
     // cor exata de cada parte = o tom que mais aparece nela (a média escurece por causa das bordas borradas)
-    if (!(opts.palette && opts.palette.length)) {
+    if (!(opts.palette && opts.palette.length) && !(opts.seeds && opts.seeds.length)) { // com sementes as cores já são exatas (mediana das partes chapadas)
       const K = pal.length + (bgc ? 1 : 0), bins = Array.from({ length: K }, () => new Map());
       for (let p = 0; p < n; p += 2) { const v = lab[p]; if (v < 0) continue; const i = p * 4, k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | (d[i + 2] >> 3), m = bins[v], e = m.get(k); if (e) { e[0] += d[i]; e[1] += d[i + 1]; e[2] += d[i + 2]; e[3]++; } else m.set(k, [d[i], d[i + 1], d[i + 2], 1]); }
       for (let v = 0; v < pal.length; v++) { let best = null; bins[v].forEach(e => { if (!best || e[3] > best[3]) best = e; }); if (best && best[3] > 20) pal[v] = snap([best[0] / best[3], best[1] / best[3], best[2] / best[3]].map(Math.round)); }
@@ -255,14 +255,15 @@ self.onmessage = e => {
     const clean = new Uint8ClampedArray(n * 4);
     for (let p = 0; p < n; p++) { const v = lab[p], i = p * 4; if (v < 0) { clean[i + 3] = 0; continue; } const c = pal[v]; clean[i] = c[0]; clean[i + 1] = c[1]; clean[i + 2] = c[2]; clean[i + 3] = 255; }
     prog('Vetorizando com precisão…', 66);
-    const up = opts.up || 1, fid = opts.fidelity || 3;
+    // up = quanto a imagem de trabalho foi ampliada; sc = tamanho de 1 pixel da imagem ORIGINAL (com IA, a imagem já vem 4× maior)
+    const up = opts.up || 1, fid = opts.fidelity || 3, sc = Math.max(up, opts.srcScale || up);
     const layers = self.CamomEngine.vectorize(lab, w, h, pal, {
-      sigma: [0, 1.4, 1.05, 0.8, 0.65, 0.5][fid] * Math.max(1, up * 0.45),   // alisa só o degrau do pixel
+      sigma: [0, 1.4, 1.05, 0.8, 0.65, 0.5][fid] * Math.max(1, up * 0.45 + (sc - up) * 0.12),   // alisa só o degrau do pixel
       step: 1,
-      err: [0, 2.2, 1.5, 1.0, 0.7, 0.45][fid] * Math.max(1, up * 0.4),     // erro máximo das curvas, em px
-      lineTol: 0.6 * Math.max(1, up * 0.4),
-      refine: opts.refine !== false, arcTol: 0.9 * Math.max(1, up * 0.45), snapDeg: 2.5, minLine: Math.max(6, Math.round(up * 3)),
-      cornerK: Math.max(3, Math.round(up * 1.5)), cornerDeg: opts.corners ? 38 : 55, tanK: Math.max(2, Math.round(up)),
+      err: [0, 2.2, 1.5, 1.0, 0.7, 0.45][fid] * Math.max(1, sc * 0.4),     // erro máximo das curvas, em px
+      lineTol: 0.6 * Math.max(1, sc * 0.4),
+      refine: opts.refine !== false, arcTol: 0.9 * Math.max(1, sc * 0.45), snapDeg: 5, minLine: Math.max(6, Math.round(sc * 3)),
+      cornerK: Math.max(3, Math.round(sc * 1.5)), cornerDeg: opts.corners ? 38 : 55, tanK: Math.max(2, Math.round(sc)), up: sc,
       minArea: Math.max(4, opts.minArea),
       progress: (a, b) => prog(`Vetorizando com precisão… (${a}/${b})`, 66 + Math.round(30 * a / b)),
     });

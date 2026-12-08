@@ -1,8 +1,19 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.11.0",
-  "notes": "Camom Magic: cores muito mais certas e bordas limpas.",
+  "version": "1.12.0",
+  "notes": "Camom Magic reconhece formas: círculo, estrela e polígono perfeitos; letras com quinas retas.",
   "releases": [
+    {
+      "version": "1.12.0",
+      "date": "07/12/2026",
+      "changes": [
+        "Camom Magic reconhece formas inteiras. Bola vira círculo perfeito, estrela vira estrela perfeita (pontas iguais, uma ponta reta para cima) e polígono vira polígono regular.",
+        "Letras: quinas retas e lados retos (F, L, E…), curvas lisas onde é curva (C, S, U).",
+        "Com a ✦ IA ligada, o motor mede tudo pelo pixel da imagem original. O resultado sai bem mais limpo em logos pequenas e borradas.",
+        "Cores: cada cor sai exatamente no tom da logo.",
+        "Corrigido: um pedaço de curva às vezes virava um círculo inteiro por engano (bolas verdes ou amarelas aparecendo do nada)."
+      ]
+    },
     {
       "version": "1.11.0",
       "date": "07/12/2026",
@@ -487,11 +498,11 @@
     },
     {
       "path": "magic.js",
-      "size": 46946
+      "size": 47018
     },
     {
       "path": "magic-worker.js",
-      "size": 18591
+      "size": 18899
     },
     {
       "path": "vendor/imagetracer.js",
@@ -499,7 +510,7 @@
     },
     {
       "path": "magic-engine.js",
-      "size": 28555
+      "size": 39130
     },
     {
       "path": "magic-ai.js",
@@ -514,5 +525,5 @@
       "size": 5622
     }
   ],
-  "bytes": 5979866
+  "bytes": 5990821
 }
