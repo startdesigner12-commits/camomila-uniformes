@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.12.0",
-  "notes": "Camom Magic reconhece formas: círculo, estrela e polígono perfeitos; letras com quinas retas.",
+  "version": "1.13.0",
+  "notes": "Camom Magic: melhora primeiro, você aprova, depois vetoriza.",
   "releases": [
+    {
+      "version": "1.13.0",
+      "date": "07/12/2026",
+      "changes": [
+        "Camom Magic, passo ① Melhorar: a logo é redesenhada limpa (cores certas, círculos, estrela e retas perfeitos). Compare com o original arrastando a divisória.",
+        "Depois aparece \"Ficou igual ao original?\". Em \"✓ Ficou igual — vetorizar\", o vetor sai exatamente igual à imagem aprovada, sem refazer nada.",
+        "Em \"✎ Não ficou — ajustar\", aparecem os ajustes (cores, fidelidade, limpeza) e a imagem é refeita na hora."
+      ]
+    },
     {
       "version": "1.12.0",
       "date": "07/12/2026",
@@ -418,7 +427,7 @@
     },
     {
       "path": "app.css",
-      "size": 47590
+      "size": 47820
     },
     {
       "path": "app.js",
@@ -498,7 +507,7 @@
     },
     {
       "path": "magic.js",
-      "size": 47018
+      "size": 47910
     },
     {
       "path": "magic-worker.js",
@@ -525,5 +534,5 @@
       "size": 5622
     }
   ],
-  "bytes": 5990821
+  "bytes": 5991943
 }

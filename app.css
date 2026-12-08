@@ -304,6 +304,7 @@ body.anim-off:after{animation-play-state:paused}
 .mg-sw input[type=color]{opacity:0;width:0;height:0;position:absolute}
 .mg-sw small{font-size:10px;color:var(--muted);font-family:monospace}
 .mg-sw button{position:absolute;top:-7px;right:-7px;width:20px;height:20px;border-radius:50%;padding:0;background:#e53935;color:#fff;border:2px solid var(--panel,#fff);font-size:12px;line-height:1;display:grid;place-items:center}
+.mg-approve{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--accent,#f5c400) 14%,transparent)}.mg-approve small{margin-left:0!important}
 .mg-out{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:6px;border-top:1px solid var(--line)}.mg-out[hidden]{display:none}.mg-out small{margin-left:auto}
 .mg [hidden],.mg-steps [hidden]{display:none!important}
 

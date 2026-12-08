@@ -36,7 +36,7 @@
       <aside class="mg-side card">
         <label class="mg-drop" data-drop><input type="file" accept="image/*" data-mg="file" hidden><span class="mg-drop-ic">⇪</span><b>Abrir imagem</b><small>ou arraste aqui · ou Ctrl+V</small></label>
         <div data-sec="up" class="mg-sec">
-          <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button></div><small data-upmode-hint>Bordas redesenhadas: fica nítido em qualquer tamanho.</small></div>
+          <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button></div><small data-upmode-hint>A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.</small></div>
           <label class="mg-chk mg-ai" data-aiopt><input type="checkbox" data-ai checked> <span>✦ IA: recuperar detalhes <small class="muted">— redesenha bordas e traços finos sem mudar o desenho (recomendado)</small></span></label>
           <div class="mg-grp"><div class="mg-l">Ampliar</div><div class="viewsw mg-mini" role="group"><button data-upscale="2">2×</button><button data-upscale="4" class="sel">4×</button><button data-upscale="8">8×</button></div></div>
           <div class="mg-grp" data-upsharp-grp hidden><div class="mg-l">Nitidez <b data-v="upSharp">2</b></div><input type="range" min="0" max="4" step="1" value="2" data-upsharp></div>
@@ -68,8 +68,9 @@
         <div class="mg-busy" data-busy hidden><div class="mg-spin">✦</div><b data-busy-t>Vetorizando…</b><div class="mg-pbar"><div data-busy-p></div></div></div>
         <div class="mg-pal" data-pal></div>
         <div class="mg-out" data-upout hidden>
+          <div class="mg-approve" data-approve><b>Ficou igual ao original?</b> <small class="muted">Compare arrastando a divisória.</small>
+            <button class="primary" data-mg="tovec">✓ Ficou igual — vetorizar →</button><button data-mg="adjust">✎ Não ficou — ajustar</button></div>
           <button data-upsave="png">💾 Salvar PNG</button><button data-upsave="jpg">💾 Salvar JPG</button>
-          <button class="primary" data-mg="tovec">② Vetorizar esta imagem →</button>
           <small class="muted" data-upstats></small>
         </div>
         <div class="mg-out" data-out hidden>
@@ -102,7 +103,7 @@
     syncBg();
     el.querySelector('[data-mg=go]').onclick = () => run();
     el.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setStep(b.dataset.step));
-    el.querySelectorAll('[data-upmode]').forEach(b => b.onclick = () => { S.upMode = b.dataset.upmode; el.querySelectorAll('[data-upmode]').forEach(x => x.classList.toggle('sel', x === b)); el.querySelector('[data-upsharp-grp]').hidden = S.upMode !== 'foto'; el.querySelector('[data-upmode-hint]').textContent = S.upMode === 'foto' ? 'Amplia suave e realça a nitidez (para fotos e artes com degradê).' : 'Bordas redesenhadas: fica nítido em qualquer tamanho.'; if (S.src) run(); });
+    el.querySelectorAll('[data-upmode]').forEach(b => b.onclick = () => { S.upMode = b.dataset.upmode; el.querySelectorAll('[data-upmode]').forEach(x => x.classList.toggle('sel', x === b)); el.querySelector('[data-upsharp-grp]').hidden = S.upMode !== 'foto'; el.querySelector('[data-upmode-hint]').textContent = S.upMode === 'foto' ? 'Amplia suave e realça a nitidez (para fotos e artes com degradê).' : 'A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.'; if (S.src) run(); });
     el.querySelectorAll('[data-upscale]').forEach(b => b.onclick = () => { S.upScale = Number(b.dataset.upscale); el.querySelectorAll('[data-upscale]').forEach(x => x.classList.toggle('sel', x === b)); if (S.src) makeUpscale(); });
     el.querySelector('[data-upsharp]').oninput = e => { S.upSharp = Number(e.target.value); el.querySelector('[data-v=upSharp]').textContent = S.upSharp; };
     el.querySelector('[data-upsharp]').onchange = () => { if (S.src) makeUpscale(); };
@@ -110,6 +111,7 @@
     el.querySelector('[data-ai]').onchange = e => { O.ai = e.target.checked; S.result = null; if (S.src) run(); };
     if (!navigator.gpu) { O.ai = false; const box = el.querySelector('[data-aiopt]'); box.querySelector('input').checked = false; box.querySelector('input').disabled = true; box.querySelector('small').textContent = '— indisponível neste aparelho (precisa de placa de vídeo com WebGPU).'; }
     el.querySelector('[data-mg=tovec]').onclick = () => toVector();
+    el.querySelector('[data-mg=adjust]').onclick = () => { S.adjust = true; setStep('up'); toast('Mude cores, fidelidade ou limpeza: a imagem é refeita na hora.'); const sec = el.querySelector('[data-sec=vec]'); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
     el.querySelector('[data-mg=new]').onclick = () => reset();
     setStep('up');
     initCred();
@@ -239,7 +241,7 @@
     const fid = { 1: [0.9, 3.2], 2: [0.8, 2.4], 3: [0.7, 1.7], 4: [0.55, 1.1], 5: [0.4, 0.7] }[O.fidelity];
     // no passo ① (melhorar) o contorno segue o desenho bem de perto: nada de simplificar, só tirar o serrilhado
     const upMode = S.step === 'up';
-    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: upMode ? 5 : O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: upMode ? false : O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img), srcScale: up * (img.width / S.src.width) * (window.__mgSrcFactor || 1) };
+    const opts = { colors: O.colors, clean: O.clean > 2 ? 1 : 0, smooth: O.smooth, minArea: O.minArea * up * up / 2, up, fidelity: O.fidelity, fringe: true, corners: O.corners, removeBg: O.removeBg, lines: O.lines, refine: O.refine, bgInside: O.bgInside, bgTol: O.bgTol, ltres: fid[0] * Math.max(1, up * 0.5), qtres: fid[1] * Math.max(1, up * 0.6), palette: S.palette, seeds: seedsFor(img), srcScale: up * (img.width / S.src.width) * (window.__mgSrcFactor || 1) };
     S.busy = true; S.reqId++;
     setBusy('Preparando…', 4);
     try { getWorker().postMessage({ id: S.reqId, data: data.data.buffer, w, h, opts }, [data.data.buffer]); }
@@ -373,21 +375,22 @@
 
   // ---------- ① Melhorar imagem (upscale) ----------
   function setStep(st) {
-    if (S.step !== st) { S.result = null; S.svg = ''; S.forStep = st; }
+    if (S.step !== st && !(st === 'vec' && S.keep && S.result)) { S.result = null; S.svg = ''; S.forStep = st; }
     S.step = st;
     el.querySelectorAll('[data-step]').forEach(b => b.classList.toggle('sel', b.dataset.step === st));
     el.querySelector('[data-sec=up]').hidden = st !== 'up';
-    el.querySelector('[data-sec=vec]').hidden = st !== 'vec';
+    el.querySelector('[data-sec=vec]').hidden = !(st === 'vec' || (st === 'up' && S.upMode === 'logo' && S.adjust));
     el.querySelectorAll('[data-vonly]').forEach(x => { x.hidden = st !== 'vec'; });
     el.querySelector('[data-mg=go]').textContent = st === 'up' ? '✦ Melhorar imagem' : '✦ Vetorizar';
     el.querySelector('[data-upout]').hidden = st !== 'up' || !S.upURL;
     el.querySelector('[data-out]').hidden = st !== 'vec' || !S.result;
     el.querySelector('[data-pal]').hidden = st !== 'vec';
-    if (S.src) { if (st === 'up' && !S.upURL) run(); else if (st === 'vec' && !S.result) run(); else paintStage(); }
+    const kept = st === 'vec' && S.keep && S.result; S.keep = false;
+    if (S.src) { if (st === 'up' && !S.upURL) run(); else if (st === 'vec' && !S.result) run(); else if (kept) paintResult(); else paintStage(); }
   }
   function reset() {
     if (S.srcURL) URL.revokeObjectURL(S.srcURL);
-    Object.assign(S, { aiCanvas: null, aiOff: false, src: null, srcURL: '', result: null, palette: null, svg: '', clean: null, upURL: '', upCanvas: null, view: 'split' });
+    Object.assign(S, { adjust: false, keep: false, aiCanvas: null, aiOff: false, src: null, srcURL: '', result: null, palette: null, svg: '', clean: null, upURL: '', upCanvas: null, view: 'split' });
     el.querySelector('[data-stage]').innerHTML = '<div class="mg-empty">Abra uma logo para começar ✦</div>';
     el.querySelector('[data-pal]').innerHTML = ''; el.querySelector('[data-mg=go]').disabled = true; el.querySelector('[data-mg=new]').hidden = true;
     setStep('up');
@@ -457,7 +460,7 @@
   function toVector() {
     if (S.upMode === 'foto' && S.upURL) { // vetoriza a versão melhorada
       const img = new Image(); img.onload = () => { S.src = img; S.srcURL = S.upURL; S.result = null; S.palette = null; S.upURL = ''; setStep('vec'); }; img.src = S.upURL;
-    } else setStep('vec');
+    } else { S.keep = S.upMode === 'logo' && !!S.result; setStep('vec'); } // o vetor é exatamente a imagem aprovada
   }
 
   // ---------- Arquivos ----------
