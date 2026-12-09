@@ -315,7 +315,7 @@
   function itemRow(it = {}, quote = false) {
     const prods = get('products').filter(p => p.active !== false).map(p => p.name);
     const other = it.product && !prods.includes(it.product);
-    return `<div class="line q" data-item><label>Produto<select data-f="productSel"><option value="">Escolha…</option>${prods.map(n => `<option ${n === it.product ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__outro" ${other ? 'selected' : ''}>Outro (escrever)</option></select><input data-f="productTxt" class="${other ? '' : 'hidden'}" value="${other ? esc(it.product) : ''}" placeholder="Nome do produto" style="margin-top:6px"></label><label>Qtd.<input data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty || '')}" required></label><label>Tamanho<input data-f="size" value="${esc(it.size || '')}" placeholder="opcional"></label><label>Cor<input data-f="color" value="${esc(it.color || '')}" placeholder="opcional"></label><label>Valor unit.<input data-f="unit" inputmode="decimal" value="${it.unit != null && it.unit !== '' ? C.moneyInput(it.unit) : ''}" placeholder="0,00" required></label><button type="button" class="small danger" data-x="rm" aria-label="Remover item">✕</button>${quote ? quoteExtras(it) : ''}</div>`;
+    return `<div class="line q" data-item><label>Produto<select data-f="productSel"><option value="">Escolha…</option>${prods.map(n => `<option ${n === it.product ? 'selected' : ''}>${esc(n)}</option>`).join('')}<option value="__outro" ${other ? 'selected' : ''}>Outro (escrever)</option></select><input data-f="productTxt" list="cmExtraModels" class="${other ? '' : 'hidden'}" value="${other ? esc(it.product) : ''}" placeholder="Nome do produto" style="margin-top:6px"></label><label>Qtd.<input data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty || '')}" required></label><label>Tamanho<input data-f="size" value="${esc(it.size || '')}" placeholder="opcional"></label><label>Cor<input data-f="color" value="${esc(it.color || '')}" placeholder="opcional"></label><label>Valor unit.<input data-f="unit" inputmode="decimal" value="${it.unit != null && it.unit !== '' ? C.moneyInput(it.unit) : ''}" placeholder="0,00" required></label><div class="np-wrap"><input type="hidden" data-f="noPiece" value="${it.noPiece === true ? '1' : it.noPiece === false ? '0' : ''}"><button type="button" class="small np-btn" data-x="nopiece"></button></div><button type="button" class="small danger" data-x="rm" aria-label="Remover item">✕</button>${quote ? quoteExtras(it) : ''}</div>`;
   }
   // Orçamento: linha igual à planilha da Camomila (QTDE · MODELO · COR · TAMANHO · VALOR · TOTAL) + foto opcional.
   // ---------- Fotos (várias por orçamento, pedido ou peça da OS) ----------
@@ -356,7 +356,7 @@
       <label>Tamanho<input data-f="size" list="qSizes" value="${esc(it.size || '')}" placeholder="Ex.: M"></label>
       <label>Valor (R$)<input data-f="unit" data-money inputmode="decimal" value="${it.unit ? C.brl(it.unit).replace('R$', '').trim() : ''}" placeholder="0,00"></label>
       <div class="qq-tot"><span>Total</span><b data-rowtotal>${C.brl(tot)}</b></div>
-      <button type="button" class="small danger" data-x="rm" aria-label="Remover item">✕</button></div>`;
+      <div class="np-wrap"><input type="hidden" data-f="noPiece" value="${it.noPiece === true ? '1' : it.noPiece === false ? '0' : ''}"><button type="button" class="small np-btn" data-x="nopiece"></button></div><button type="button" class="small danger" data-x="rm" aria-label="Remover item">✕</button></div>`;
   }
   function shrinkImg(file, max = 1000) {
     return new Promise((res, rej) => {
@@ -373,15 +373,23 @@
     return `<div class="wide"><div class="lines" data-items ${quote ? 'data-quote' : ''}>${(items && items.length ? items : [{}]).map(it => quote ? quoteRow(it) : itemRow(it)).join('')}</div>
       <div class="actions" style="margin-top:8px"><button type="button" class="small" data-x="add-item">＋ Adicionar item</button></div></div><div class="wide total"><span>Total <small class="muted" data-pieces></small></span><b data-total>R$ 0,00</b></div>`;
   }
+  function npOf(r) { const v = (r.querySelector('[data-f=noPiece]') || {}).value; return v === '1' ? { noPiece: true } : v === '0' ? { noPiece: false } : {}; }
+  function rowProduct(r) { const mdl = r.querySelector('[data-f=model]'); if (mdl) return mdl.value.trim(); const sel = r.querySelector('[data-f=productSel]'); if (!sel) return ''; return sel.value === '__outro' ? r.querySelector('[data-f=productTxt]').value.trim() : sel.value; }
+  function paintNoPiece(r) { // botão de cada item: conta ou não conta como peça (automático pelo nome, ou escolhido)
+    const b = r.querySelector('[data-x=nopiece]'); if (!b) return;
+    const it = { product: rowProduct(r), ...npOf(r) }, piece = C.isPiece(it), auto = it.noPiece === undefined;
+    b.textContent = piece ? '👕 Conta como peça' : '🚫 Não conta como peça'; b.classList.toggle('np-off', !piece);
+    b.title = (auto ? 'Automático pelo nome. ' : 'Escolhido à mão. ') + 'Clique para trocar.';
+  }
   function readItems(m) {
     const productOf = r => { const mdl = r.querySelector('[data-f=model]'); if (mdl) return mdl.value.trim(); const sel = r.querySelector('[data-f=productSel]').value; return sel === '__outro' ? r.querySelector('[data-f=productTxt]').value.trim() : sel; };
     return m.qa('[data-item]').map(r => ({ product: productOf(r), qty: C.qtyOf(r.querySelector('[data-f=qty]').value), size: r.querySelector('[data-f=size]').value.trim(), color: r.querySelector('[data-f=color]').value.trim(), unit: C.parseMoney(r.querySelector('[data-f=unit]').value),
-      ...(r.querySelector('[data-qx]') ? { img: r.querySelector('[data-f=img]').value } : {}) }))
+      ...(r.querySelector('[data-qx]') ? { img: r.querySelector('[data-f=img]').value } : {}), ...npOf(r) }))
       .filter(it => it.product || it.qty);
   }
   function bindItems(m) {
     const upd = () => { const items = readItems(m); m.q('[data-total]').textContent = C.brl(C.itemsTotal(items)); m.q('[data-pieces]').textContent = `· ${C.piecesOf(items)} peças`;
-      m.qa('[data-item]').forEach(r => { const t = r.querySelector('[data-rowtotal]'); if (t) t.textContent = C.brl(C.qtyOf(r.querySelector('[data-f=qty]').value) * C.parseMoney(r.querySelector('[data-f=unit]').value)); }); };
+      m.qa('[data-item]').forEach(r => { paintNoPiece(r); const t = r.querySelector('[data-rowtotal]'); if (t) t.textContent = C.brl(C.qtyOf(r.querySelector('[data-f=qty]').value) * C.parseMoney(r.querySelector('[data-f=unit]').value)); }); };
     m.el.addEventListener('input', e => { if (e.target.closest('[data-item]')) upd(); });
     const setItemImg = (qx, img) => { qx.outerHTML = quoteExtras({ img }); };
     m.el.addEventListener('change', async e => {
@@ -390,6 +398,7 @@
     m.el.addEventListener('change', e => { if (e.target.matches('[data-f=productSel]')) { const t = e.target.closest('[data-item]').querySelector('[data-f=productTxt]'); t.classList.toggle('hidden', e.target.value !== '__outro'); if (e.target.value === '__outro') t.focus(); upd(); } });
     m.el.addEventListener('click', e => {
       if (e.target.matches('[data-x=add-item]')) { const isQ = m.q('[data-items]').hasAttribute('data-quote'); m.q('[data-items]').insertAdjacentHTML('beforeend', isQ ? quoteRow({}) : itemRow({})); m.qa('[data-item]').pop().querySelector(isQ ? '[data-f=qty]' : 'select').focus(); }
+      if (e.target.matches('[data-x=nopiece]')) { const r = e.target.closest('[data-item]'), h = r.querySelector('[data-f=noPiece]'); h.value = C.isPiece({ product: rowProduct(r), ...npOf(r) }) ? '1' : '0'; upd(); }
       if (e.target.matches('[data-x=img-rm]')) setItemImg(e.target.closest('[data-qx]'), '');
       if (e.target.matches('[data-x=rm]') && e.target.closest('[data-item]')) { if (m.qa('[data-item]').length > 1) e.target.closest('[data-item]').remove(); upd(); }
     });
@@ -716,7 +725,7 @@
         <h3>Itens <small class="muted" style="font-weight:500">· o total de cada linha e o total geral são calculados sozinhos</small></h3>${itemsEditor(qd.items, true)}
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
-        <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${models.map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
+        <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${['Matriz bordado'].concat(models.filter(v => v.toLowerCase() !== 'matriz bordado')).map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
       footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="btn-ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
     bindClientField(m); bindItems(m);
     const save = () => {
@@ -1388,6 +1397,8 @@
   window.addEventListener('cm-sync-status', e => { const el = $('syncStatus'); el.textContent = e.detail.message; el.dataset.state = e.detail.state; el.title = e.detail.message; });
   window.addEventListener('cm-cloud-dirty', e => { if (e.detail.count && navigator.onLine === false) { const el = $('syncStatus'); el.textContent = `Sem internet · ${e.detail.count} para enviar`; el.dataset.state = 'warning'; } });
   let started = false;
+  // sugestões para o nome do produto (aparece ao digitar "matriz" ou "bordado")
+  if (!document.getElementById('cmExtraModels')) document.body.insertAdjacentHTML('beforeend', '<datalist id="cmExtraModels"><option value="Matriz bordado"></option><option value="Matriz"></option><option value="Bordado"></option></datalist>');
   window.addEventListener('cm-auth-ready', e => {
     const d = e.detail;
     $('sideUser').innerHTML = `<b>${esc(d.fullName || d.username)}</b> · ${d.role === 'admin' ? 'administrador' : 'funcionário'}`;

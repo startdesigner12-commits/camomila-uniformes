@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.15.1",
-  "notes": "Aviso de uso grátis para todos os usuários.",
+  "version": "1.15.2",
+  "notes": "Matriz bordado não conta como peça.",
   "releases": [
+    {
+      "version": "1.15.2",
+      "date": "09/12/2026",
+      "changes": [
+        "Itens como \"Matriz bordado\", \"Matriz\" ou \"Bordado\" (escritos em maiúscula ou minúscula) não contam como peça. O valor continua somando no total.",
+        "Ao digitar \"matriz\" ou \"bordado\", aparece a sugestão \"Matriz bordado\" para clicar.",
+        "Cada item tem o botão \"👕 Conta como peça / 🚫 Não conta como peça\" para trocar à mão. \"Camisa polo com bordado\" continua contando como peça."
+      ]
+    },
     {
       "version": "1.15.1",
       "date": "09/12/2026",
@@ -462,11 +471,11 @@
     },
     {
       "path": "app.css",
-      "size": 48053
+      "size": 48316
     },
     {
       "path": "app.js",
-      "size": 165834
+      "size": 167879
     },
     {
       "path": "auth.js",
@@ -482,7 +491,7 @@
     },
     {
       "path": "core.js",
-      "size": 18662
+      "size": 19502
     },
     {
       "path": "email-recuperar-pin.html",
@@ -569,5 +578,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6004297
+  "bytes": 6007445
 }

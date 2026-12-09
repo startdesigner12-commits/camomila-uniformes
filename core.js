@@ -75,7 +75,15 @@
   const qtyOf = v => Math.max(0, Math.floor(Number(v) || 0));
   function itemsTotal(items = []) { return fromCents(items.reduce((s, it) => s + qtyOf(it.qty) * cents(it.unit), 0)); }
   function linesTotal(lines = []) { return fromCents(lines.reduce((s, l) => s + qtyOf(l.qty) * cents(l.price), 0)); }
-  function piecesOf(list = []) { return list.reduce((s, x) => s + qtyOf(x.qty), 0); }
+  // Itens que NÃO são peça (matriz de bordado, só "bordado"…): o nome só tem essas palavras, em qualquer maiúscula/minúscula.
+  // "Camisa polo com bordado" continua sendo peça (tem a palavra camisa). O item pode forçar com noPiece true/false.
+  const NOPIECE_WORDS = new Set(['matriz', 'matrizes', 'bordado', 'bordados', 'bordada', 'bordadas', 'de', 'do', 'da', 'para', 'p']);
+  function notPieceName(name) {
+    const w = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+    return w.length > 0 && w.some(x => /^(matriz|matrizes|bordad[oa]s?)$/.test(x)) && w.every(x => NOPIECE_WORDS.has(x));
+  }
+  function isPiece(x) { return x.noPiece === true ? false : x.noPiece === false ? true : !notPieceName(x.product); }
+  function piecesOf(list = []) { return list.reduce((s, x) => s + (isPiece(x) ? qtyOf(x.qty) : 0), 0); }
   const orderTotal = o => itemsTotal(o.items);
   const jobTotal = j => linesTotal(j.lines);
   const orderDone = o => !!o.deliveredAt;
@@ -258,7 +266,7 @@
   function nextNumber(list = []) { return list.reduce((m, x) => Math.max(m, Number(x.number) || 0), 0) + 1; }
   function slug(text) { return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '').slice(0, 40); }
 
-  return { cents, fromCents, round2, parseMoney, brl, moneyInput, iso, shift, daysBetween, br, brShort, nowParts, easter, nationalHolidays, isWorking, addWork, defaultDue,
+  return { notPieceName, isPiece, cents, fromCents, round2, parseMoney, brl, moneyInput, iso, shift, daysBetween, br, brShort, nowParts, easter, nationalHolidays, isWorking, addWork, defaultDue,
     qtyOf, itemsTotal, linesTotal, piecesOf, orderTotal, jobTotal, orderDone, jobDone, refKey, paymentsFor, paidSum, paymentStatus, paymentLabel, accounts, receivables,
     expandCosts, period, inRange, report, alerts, AREAS, areaOfCost, areaOfReminder, areaState, alertsByArea, uid, nextNumber, slug };
 });
