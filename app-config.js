@@ -2,6 +2,7 @@
 // Para criar o app de outro cliente, copie o projeto e troque só este arquivo, config.js e a pasta assets/.
 window.APP_CONFIG = {
   // Identificação
+  trialEnd: '2026-12-11',           // fim do uso grátis (aviso para todos). Para tirar o aviso: trialEnd: null
   developers: ['cadu'],             // programador (START DESIGN): crédito ilimitado no Camom Magic e único que libera créditos
   name: 'CAMOMILA UNIFORMES',
   shortName: 'Camomila',

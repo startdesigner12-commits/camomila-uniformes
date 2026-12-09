@@ -116,6 +116,21 @@
     toast(`OS ${osNum(o.number)} excluída${ord && ans[0] ? ' com o pedido' : ''}. Valores recalculados.`);
     return true;
   }
+
+  // ---- Aviso de uso grátis (para todos os usuários) ----
+  function trialInfo() {
+    const end = (window.APP_CONFIG || {}).trialEnd; if (!end) return null;
+    const left = C.daysBetween(today(), end);
+    const lead = left > 1 ? `Você tem <b>${left} dias restantes</b> de uso grátis` : left === 1 ? 'Você tem <b>1 dia restante</b> de uso grátis' : left === 0 ? '<b>Hoje é o último dia</b> de uso grátis' : '<b>Seu período de uso grátis terminou</b>';
+    return { left, html: `${lead}. Procure o <b>ADM CADU</b> para acesso vitalício${left >= 0 ? ' após esse período' : ''}.` };
+  }
+  function trialBanner() { const t = trialInfo(); return t ? `<div class="trial-banner" role="status"><span aria-hidden="true">⏳</span><div>${t.html}</div></div>` : ''; }
+  function trialPopup() {
+    const t = trialInfo(); if (!t) return;
+    try { if (sessionStorage.getItem('cm-trial-seen') === today()) return; sessionStorage.setItem('cm-trial-seen', today()); } catch (_) {}
+    const m = modal({ title: '⏳ Uso grátis', body: `<p style="font-size:16px;line-height:1.6">${t.html}</p>`, footer: '<button class="primary" data-x="ok">Entendi</button>' });
+    m.el.querySelector('[data-x=ok]').onclick = () => m.close();
+  }
   const stack = [];
   // ---- Rascunho automático dos formulários (pedido, orçamento, OS) ----
   // Guarda tudo o que foi digitado só neste aparelho ("cm-local-"). Fechou sem salvar? Ao abrir de novo, volta tudo.
@@ -249,7 +264,7 @@
       : `<button class="primary" data-act="job-new">＋ Lançar serviço</button>`;
     const sess = window.MM_SESSION || {};
     const askEmail = !sess.local && !sess.offline && !sess.recoveryEmail ? `<div class="notice" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Cadastre seu e-mail para conseguir recuperar o PIN se esquecer.</span><button class="small primary" data-act="cfg-tab" data-tab="conta">Cadastrar e-mail</button></div>` : '';
-    el.innerHTML = `${askEmail}<div class="heading"><div><h1>Olá, ${esc(who)}!</h1><div class="muted">${prod ? 'Produção própria: clientes do WhatsApp e da loja' : 'Terceirização: serviços que empresas e designers mandam'}</div></div></div>
+    el.innerHTML = `${trialBanner()}${askEmail}<div class="heading"><div><h1>Olá, ${esc(who)}!</h1><div class="muted">${prod ? 'Produção própria: clientes do WhatsApp e da loja' : 'Terceirização: serviços que empresas e designers mandam'}</div></div></div>
       <div class="quick">${quick}<button data-act="pay-new">$ Registrar pagamento</button><button data-act="cost-new">↘ Lançar custo</button></div>
       <div class="grid ${prod ? 'g7' : 'g6'}">
         ${prod ? `<button class="metric sold" data-go="relatorios"><span>Vendido no mês</span><b>${C.brl(rep.sold)}</b><small>${rep.soldCount} ${rep.soldCount === 1 ? 'pedido' : 'pedidos'} · falta ${C.brl(rep.soldOpen)}</small></button>` : ''}
@@ -1381,6 +1396,7 @@
     applyAreaColor(); buildNav();
     let last = 'inicio'; try { last = localStorage.getItem('cm-local-page') || 'inicio'; } catch (_) {}
     go(last);
+    setTimeout(trialPopup, 1200);
     setInterval(() => { if (!document.querySelector('.modal')) window.camomilaRender(); }, 60000);
   });
   document.querySelectorAll('img.logo').forEach(i => { if (!window.CamomilaTheme) i.src = app.logo; }); document.querySelectorAll('#authLogo').forEach(i => { i.src = app.logoPrint || app.logo; });
