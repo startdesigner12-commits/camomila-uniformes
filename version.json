@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.1",
-  "notes": "Botão para enviar backup ao Google Drive.",
+  "version": "1.16.2",
+  "notes": "Usuário de teste do programador.",
   "releases": [
+    {
+      "version": "1.16.2",
+      "date": "11/12/2026",
+      "changes": [
+        "Usuário \"teste cadu\" (programador): crédito ilimitado no Camom Magic."
+      ]
+    },
     {
       "version": "1.16.1",
       "date": "11/12/2026",
@@ -487,7 +494,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3767
+      "size": 3781
     },
     {
       "path": "app.css",
@@ -598,5 +605,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6021547
+  "bytes": 6021561
 }
