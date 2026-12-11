@@ -4,8 +4,7 @@
 // Depois, na função: desligar "Verify JWT with legacy secret".
 // Segredos (Edge Functions > Secrets):
 //   GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN  (autorizados com cadubcciifma@gmail.com)
-//   CAMOMILA_CRON_SECRET   = uma senha longa qualquer (a MESMA guardada no Vault com esse nome)
-// Também aceita chamada do administrador logado no app (botão "Testar backup no Drive").
+// Sem senha de agendamento: chamada sem login faz no máximo 1 backup por dia. O administrador logado pode forçar pelo botão do app.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const WORKSPACE = 'camomila';
@@ -34,12 +33,20 @@ Deno.serve(async req => {
   try {
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
     const auth = req.headers.get('Authorization') || '';
-    if (auth !== `Bearer ${env('CAMOMILA_CRON_SECRET')}`) {
-      if (!auth.startsWith('Bearer ')) return json({ error: 'Unauthorized' }, 401);
-      const { data, error } = await admin.auth.getUser(auth.slice(7));
-      if (error || !data.user) return json({ error: 'Unauthorized' }, 401);
-      const { data: m } = await admin.from('malharia_members').select('workspace,role').eq('user_id', data.user.id).maybeSingle();
-      if (m?.workspace !== WORKSPACE || m?.role !== 'admin') return json({ error: 'Só o administrador da Camomila' }, 403);
+    let isAdmin = false;
+    if (auth.startsWith('Bearer ')) {
+      const { data } = await admin.auth.getUser(auth.slice(7)).catch(() => ({ data: null as any }));
+      if (data?.user) {
+        const { data: m } = await admin.from('malharia_members').select('workspace,role').eq('user_id', data.user.id).maybeSingle();
+        if (m?.workspace !== WORKSPACE || m?.role !== 'admin') return json({ error: 'Só o administrador da Camomila' }, 403);
+        isAdmin = true;
+      }
+    }
+    // Chamada do agendamento (sem login): faz no máximo 1 backup por dia — chamar de novo não faz nada.
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' });
+    if (!isAdmin) {
+      const { data: last } = await admin.from('malharia_records').select('record_value').eq('workspace', WORKSPACE).eq('record_key', 'sys-drive-last').maybeSingle();
+      if (last?.record_value === today) return json({ ok: true, skipped: 'backup de hoje já feito' });
     }
     const { data: rows, error } = await admin.from('malharia_records').select('record_key,record_value').eq('workspace', WORKSPACE).like('record_key', 'cm-%');
     if (error) throw error;
@@ -48,6 +55,7 @@ Deno.serve(async req => {
       createdAtLocal: new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }), recordCount: Object.keys(records).length, records,
       notice: 'Backup automático diário da Camomila. Para voltar: no app, Configurações › Dados e backup › Restaurar arquivo.' };
     const up = await upload(await googleToken(), FOLDER, `CAMOMILA-BACKUP-${stamp()}.json`, JSON.stringify(payload));
+    await admin.from('malharia_records').upsert({ workspace: WORKSPACE, record_key: 'sys-drive-last', record_value: today }, { onConflict: 'workspace,record_key' });
     return json({ ok: true, file: up.name, id: up.id, records: payload.recordCount });
   } catch (e) { console.error(e); return json({ error: e instanceof Error ? e.message : 'Falha no backup' }, 500); }
 });

@@ -7,7 +7,7 @@ e salva na pasta "Camomila" do Drive. Só dados da Camomila. Para voltar um back
 2. Chaves do Google (autorizadas com cadubcciifma@gmail.com): GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN.
 3. Supabase da Camomila › Edge Functions › Deploy a new function › Via Editor › nome **backup-drive** › colar `functions/backup-drive/index.ts` › Deploy.
    Na função: desligar "Verify JWT with legacy secret".
-4. Edge Functions › Secrets: as 3 chaves do Google + CAMOMILA_CRON_SECRET (senha longa inventada).
-5. Project Settings › Vault › secret CAMOMILA_CRON_SECRET com a MESMA senha.
+4. Edge Functions › Secrets: as 3 chaves do Google.
+5. (não precisa mais de senha de agendamento: a função faz no máximo 1 backup por dia)
 6. SQL Editor: rodar `backup-drive-agendamento.sql`.
 7. Testar: no app (conta da Camila), Configurações › Dados e backup › "☁️ Enviar backup para o Google Drive agora".
