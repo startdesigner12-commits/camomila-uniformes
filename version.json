@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.3",
-  "notes": "Cadastrar novo cliente no topo da lista.",
+  "version": "1.16.4",
+  "notes": "Início: \"Recebido no mês\".",
   "releases": [
+    {
+      "version": "1.16.4",
+      "date": "11/12/2026",
+      "changes": [
+        "Início: o cartão \"Entrou no mês\" passou a se chamar \"Recebido no mês\" (pagamentos que já entraram), para não confundir com \"Vendido no mês\"."
+      ]
+    },
     {
       "version": "1.16.3",
       "date": "11/12/2026",
@@ -509,7 +516,7 @@
     },
     {
       "path": "app.js",
-      "size": 175915
+      "size": 175959
     },
     {
       "path": "auth.js",
@@ -612,5 +619,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6021561
+  "bytes": 6021605
 }
