@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.5",
-  "notes": "Orçamentos nunca são apagados.",
+  "version": "1.16.6",
+  "notes": "Início: Recebido hoje.",
   "releases": [
+    {
+      "version": "1.16.6",
+      "date": "11/12/2026",
+      "changes": [
+        "Início: o cartão mostra \"Recebido hoje\" (pagamentos que entraram hoje), com o total do mês embaixo."
+      ]
+    },
     {
       "version": "1.16.5",
       "date": "11/12/2026",
@@ -523,7 +530,7 @@
     },
     {
       "path": "app.js",
-      "size": 176522
+      "size": 176535
     },
     {
       "path": "auth.js",
@@ -626,5 +633,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6022168
+  "bytes": 6022181
 }

@@ -297,7 +297,7 @@
         <button class="metric warn" data-go="avisos"><span>Entregas hoje</span><b>${dueToday.length}</b></button>
         <button class="metric bad" data-go="avisos"><span>Atrasados</span><b>${late.length}</b></button>
         <button class="metric" data-act="fin-tab" data-tab="receber"><span>A receber</span><b>${C.brl(owed)}</b></button>
-        <button class="metric ok" data-go="financeiro"><span>Recebido no mês</span><b>${C.brl(rep.income)}</b><small>pagamentos que já entraram</small></button>
+        <button class="metric ok" data-go="financeiro"><span>Recebido hoje</span><b>${C.brl(C.report(s, t, t).income)}</b><small>no mês: ${C.brl(rep.income)}</small></button>
         <button class="metric" data-go="custos"><span>Saiu no mês</span><b>${C.brl(rep.expense)}</b><small>Saldo ${C.brl(rep.balance)}</small></button>
       </div>
       <div class="two" style="margin-top:14px">
