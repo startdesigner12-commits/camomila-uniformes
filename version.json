@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.0",
-  "notes": "Proteção dos dados: backup automático todo dia, Lixeira de 30 dias e recuperação de OS.",
+  "version": "1.16.1",
+  "notes": "Botão para enviar backup ao Google Drive.",
   "releases": [
+    {
+      "version": "1.16.1",
+      "date": "11/12/2026",
+      "changes": [
+        "Configurações › Dados e backup: botão \"☁️ Enviar backup para o Google Drive agora\" (administrador). Funciona depois que o backup no Drive for configurado."
+      ]
+    },
     {
       "version": "1.16.0",
       "date": "11/12/2026",
@@ -488,7 +495,7 @@
     },
     {
       "path": "app.js",
-      "size": 175140
+      "size": 175915
     },
     {
       "path": "auth.js",
@@ -591,5 +598,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6020772
+  "bytes": 6021547
 }

@@ -1219,7 +1219,7 @@
         <p style="margin-bottom:0"><b>Backup automático:</b> uma cópia completa por dia, guardada neste aparelho e na nuvem, dos últimos 30 dias. Excluídos ficam 30 dias na Lixeira.</p></div>
         <p class="muted">Situação: <b>${sess.local ? 'modo de teste (só neste aparelho)' : sess.offline ? 'sem internet agora' : 'conectado à nuvem'}</b> · alterações esperando internet: <b>${window.mmCloudPendingCount ? window.mmCloudPendingCount() : 0}</b></p></div>
         <div class="card"><h2>🗑️ Lixeira <small class="muted">(30 dias)</small></h2><div data-trash class="list"></div></div>
-        <div class="card"><h2>Backups automáticos</h2><p class="muted">Clique em <b>Restaurar</b> para voltar tudo como estava naquele dia (em todos os aparelhos). Antes de restaurar, o app guarda uma cópia de agora.</p><div class="actions" style="margin-bottom:10px"><button data-act="backup-now">Fazer backup agora</button></div><div data-backups class="list"><p class="muted">Carregando…</p></div></div>
+        <div class="card"><h2>Backups automáticos</h2><p class="muted">Clique em <b>Restaurar</b> para voltar tudo como estava naquele dia (em todos os aparelhos). Antes de restaurar, o app guarda uma cópia de agora.</p><div class="actions" style="margin-bottom:10px"><button data-act="backup-now">Fazer backup agora</button>${(window.MM_SESSION || {}).role === 'admin' && !sess.local ? '<button data-act="drive-backup">☁️ Enviar backup para o Google Drive agora</button>' : ''}</div><div data-backups class="list"><p class="muted">Carregando…</p></div></div>
         <div class="card"><h2>Cópia manual</h2><p class="muted">Baixe um arquivo com todos os dados, ou restaure um arquivo baixado antes.</p><div class="actions"><button class="primary" data-act="backup-download">Baixar backup agora</button><label class="primary" style="display:inline-flex;align-items:center;padding:10px 13px;border-radius:11px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-size:14px">Restaurar arquivo<input type="file" accept=".json,application/json" data-change="backup-restore" hidden></label></div></div>`;
       const tr = get('trash').filter(x => Date.now() - Date.parse(x.deletedAt || 0) < 30 * 86400000);
       b.querySelector('[data-trash]').innerHTML = tr.length ? tr.map(e => `<div class="row"><div><b>${esc(trashLabel(e))}</b><div class="muted" style="font-size:12px">Excluído em ${new Date(e.deletedAt).toLocaleString('pt-BR')}${e.deletedBy ? ' por ' + esc(e.deletedBy) : ''}</div></div><button class="small" data-act="trash-restore" data-id="${e.id}">↺ Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>';
@@ -1383,6 +1383,13 @@
       case 'list-move': { const name = a.dataset.list, list = saveListFromDom(name), i = list.findIndex(x => x.id === id), j = i + Number(a.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; put(name, list); render(); return autosaved('ok'); }
       case 'os-recover': { const n = recoverLostOS(); toast(n ? `${n} ordem(ns) de serviço recuperada(s). Confira tecido e detalhes, que não vêm do pedido.` : 'Nada para recuperar.'); return render(); }
       case 'trash-restore': { const e = restoreTrash(id); if (e) { toast(`${trashLabel(e)} voltou da lixeira.`); render(); } return; }
+      case 'drive-backup': {
+        (async () => { const supa = window.mmSupabase && window.mmSupabase(); if (!supa) throw new Error('sem conexão com a nuvem');
+          toast('Enviando backup para o Google Drive…'); const { data, error } = await supa.functions.invoke('backup-drive', { body: {} });
+          if (error) { let msg = error.message; try { const j = await error.context.json(); msg = j.error || msg; } catch (_) {} throw new Error(msg); }
+          toast(`✓ Backup salvo no Drive: ${data.file}`); })().catch(err => toast('Backup no Drive não funcionou: ' + err.message));
+        return;
+      }
       case 'backup-now': { if (window.mmBackupNow) window.mmBackupNow().then(() => { toast('Backup feito.'); render(); }).catch(err => toast(err.message)); return; }
       case 'backup-restore-auto': {
         (async () => {
