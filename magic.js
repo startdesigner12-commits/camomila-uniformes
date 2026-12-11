@@ -336,7 +336,21 @@
   function credSave(u, v) { v.log = (v.log || []).slice(-40); localStorage.setItem(credKey(u), JSON.stringify(v)); }
   // custo pela complexidade: quantidade de curvas e de cores
   function costOf(td) { const curves = td.layers.reduce((a, l) => a + l.paths.reduce((b, p) => b + p.segs.length, 0), 0); const k = curves + td.layers.length * 150; return k <= 700 ? 5 : k <= 2500 ? 10 : 15; }
+  // presentes de créditos definidos em app-config.js › creditGrants (cada um entra uma vez só por pessoa)
+  function applyGrants() {
+    const sess = window.MM_SESSION || {}, u = me(), list = (window.APP_CONFIG || {}).creditGrants || [];
+    if (!u || u === 'local') return;
+    let v = null;
+    for (const g of list) {
+      const ok = g.to === '*' || (g.to === 'admin' && sess.role === 'admin') || (Array.isArray(g.to) && g.to.map(x => String(x).toLowerCase()).includes(String(u).toLowerCase()));
+      if (!ok) continue; v = v || credOf(u); v.grants = v.grants || [];
+      if (v.grants.includes(g.id)) continue;
+      v.grants.push(g.id); v.balance += g.amount; (v.log = v.log || []).push({ t: new Date().toISOString(), d: g.amount, what: 'presente ' + g.id });
+      credSave(u, v); toast(`🪙 Você ganhou ${g.amount} créditos no Camom Magic!`);
+    }
+  }
   function initCred() { // roda sempre que a aba abre (troca de usuário também)
+    applyGrants();
     const b = el && el.querySelector('[data-mg=credadm]'); if (!b) return;
     b.hidden = !isDev(); b.onclick = () => creditsAdmin(); paintCredits();
   }
@@ -347,6 +361,7 @@
     const cs = el.querySelector('[data-cost]'); if (cs && S.result) { const c = costOf(S.result); cs.textContent = S.paid === S.result ? 'já pago' : `custa ${c} créditos`; }
   }
   async function charge(td) {
+    applyGrants();
     if (isDev() || S.paid === td) return true; // outro formato do mesmo vetor não cobra de novo
     const u = me(), v = credOf(u), c = costOf(td);
     if (v.balance < c) { blocked(v.balance, c); return false; }

@@ -1,8 +1,21 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.15.2",
-  "notes": "Matriz bordado não conta como peça.",
+  "version": "1.16.0",
+  "notes": "Proteção dos dados: backup automático todo dia, Lixeira de 30 dias e recuperação de OS.",
   "releases": [
+    {
+      "version": "1.16.0",
+      "date": "11/12/2026",
+      "changes": [
+        "Backup automático: uma cópia completa por dia, guardada neste aparelho (e na nuvem, quando a tabela de backups estiver criada). Fica 30 dias. Em Configurações › Dados e backup tem a lista com o botão Restaurar.",
+        "Antes de puxar os dados da nuvem, o app guarda uma cópia do que está no aparelho.",
+        "Lixeira: pedido, OS, orçamento, cliente, pagamento e custo excluídos ficam 30 dias e voltam com um clique.",
+        "Ordens de serviço que sumiram e ainda estão ligadas a um pedido ou orçamento aparecem com o botão \"Recuperar agora\", que refaz a OS com modelo, cor, tamanhos e quantidades.",
+        "Excluir pedido: a opção \"excluir também a OS\" agora vem desmarcada.",
+        "Matriz de bordado não entra nas folhas de produção da OS.",
+        "Uso grátis estendido até 16/12. +200 créditos no Camom Magic para a conta administradora."
+      ]
+    },
     {
       "version": "1.15.2",
       "date": "09/12/2026",
@@ -467,7 +480,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3579
+      "size": 3767
     },
     {
       "path": "app.css",
@@ -475,7 +488,7 @@
     },
     {
       "path": "app.js",
-      "size": 167879
+      "size": 175140
     },
     {
       "path": "auth.js",
@@ -483,7 +496,7 @@
     },
     {
       "path": "cloud-sync.js",
-      "size": 12285
+      "size": 17255
     },
     {
       "path": "config.js",
@@ -551,7 +564,7 @@
     },
     {
       "path": "magic.js",
-      "size": 48980
+      "size": 49888
     },
     {
       "path": "magic-worker.js",
@@ -578,5 +591,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6007445
+  "bytes": 6020772
 }

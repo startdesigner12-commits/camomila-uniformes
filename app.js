@@ -10,7 +10,7 @@
 
   // ======================= Dados =======================
   const K = { clients: 'cm-clients', products: 'cm-products', services: 'cm-services', stages: 'cm-stages', quotes: 'cm-quotes', os: 'cm-os', orders: 'cm-orders', jobs: 'cm-jobs',
-    payments: 'cm-payments', costCats: 'cm-cost-categories', costs: 'cm-costs', reminders: 'cm-reminders', settings: 'cm-settings', company: 'cm-company' };
+    payments: 'cm-payments', costCats: 'cm-cost-categories', costs: 'cm-costs', reminders: 'cm-reminders', settings: 'cm-settings', company: 'cm-company', trash: 'cm-trash' };
   const SETTINGS = () => ({ dueDays: D.dueDays, jobDueDays: D.dueDays, quoteValidity: D.quoteValidity, pendingDays: D.pendingDays, notifyTime: D.notifyTime, holidays: [] });
   const DEFAULTS = {
     products: () => D.products.map((name, i) => ({ id: 'prod-' + (i + 1), name, active: true })),
@@ -39,7 +39,32 @@
     if (i >= 0) list[i] = item; else list.unshift(item); put(name, list); return item;
   }
   const byLine = x => x && x.createdBy ? `<small class="by">Feito por <b>${esc(x.createdBy)}</b></small>` : '';
-  function removeById(name, id) { put(name, get(name).filter(x => x.id !== id)); }
+  // Lixeira: tudo que é excluído fica guardado 30 dias e pode voltar com um clique
+  const TRASHABLE = { orders: 'Pedido', os: 'Ordem de serviço', quotes: 'Orçamento', clients: 'Cliente', payments: 'Pagamento', costs: 'Custo', reminders: 'Lembrete' };
+  function toTrash(name, items) {
+    if (!TRASHABLE[name] || !items.length) return;
+    const se = window.MM_SESSION || {}, now = Date.now(), keep = 30 * 86400000;
+    const t = get('trash').filter(x => now - Date.parse(x.deletedAt || 0) < keep);
+    items.forEach(item => t.unshift({ id: C.uid('tr'), kind: name, item, deletedAt: new Date().toISOString(), deletedBy: meName() || se.username || '' }));
+    put('trash', t.slice(0, 500));
+  }
+  function removeById(name, id) { const list = get(name), gone = list.filter(x => x.id === id); toTrash(name, gone); put(name, list.filter(x => x.id !== id)); }
+  function removeWhere(name, fn) { const list = get(name), gone = list.filter(fn); if (!gone.length) return; toTrash(name, gone); put(name, list.filter(x => !fn(x))); }
+  function restoreTrash(tid) {
+    const t = get('trash'), e = t.find(x => x.id === tid); if (!e) return null;
+    const list = get(e.kind); if (!list.some(x => x.id === e.item.id)) { list.unshift(e.item); put(e.kind, list); }
+    put('trash', t.filter(x => x.id !== tid)); return e;
+  }
+  function trashLabel(e) {
+    const x = e.item || {}, cn = x.clientId ? clientName(x.clientId) : '';
+    if (e.kind === 'orders') return `Pedido #${x.number}${cn ? ' · ' + cn : ''}`;
+    if (e.kind === 'os') return `OS ${osNum(x.number)}${cn ? ' · ' + cn : ''}`;
+    if (e.kind === 'quotes') return `Orçamento #${x.number}${cn ? ' · ' + cn : ''}${x.title ? ' · ' + x.title : ''}`;
+    if (e.kind === 'clients') return `Cliente ${x.name || ''}`;
+    if (e.kind === 'payments') return `Pagamento ${C.brl(x.amount || x.value || 0)}${cn ? ' · ' + cn : ''}`;
+    if (e.kind === 'costs') return `Custo ${x.desc || x.name || ''} ${C.brl(x.amount || x.value || 0)}`;
+    return TRASHABLE[e.kind] || e.kind;
+  }
   const find = (name, id) => get(name).find(x => x.id === id);
   function state() { return { clients: get('clients'), services: get('services'), stages: get('stages'), orders: get('orders'), jobs: get('jobs'), payments: get('payments'), costCategories: get('costCats'), costs: get('costs'), reminders: get('reminders') }; }
   // Cada cliente pertence a uma área. Clientes antigos sem área: deduz pelo uso.
@@ -84,7 +109,7 @@
   function osOfOrder(o) { return (o.osId && find('os', o.osId)) || get('os').find(x => x.orderId === o.id) || null; }
   function askDelete(title, lines, checks) {
     return new Promise(resolve => {
-      const m = modal({ title, body: `<p><b>Tem certeza que deseja excluir?</b></p><ul class="del-list">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${checks.map((c, i) => `<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-c="${i}" ${c.on ? 'checked' : ''}> ${c.label}</label>`).join('')}<p class="hint" style="margin-top:10px">Os valores de vendido, recebido, a receber e lucro são recalculados automaticamente.</p>`,
+      const m = modal({ title, body: `<p><b>Tem certeza que deseja excluir?</b></p><ul class="del-list">${lines.map(l => `<li>${l}</li>`).join('')}</ul>${checks.map((c, i) => `<label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-c="${i}" ${c.on ? 'checked' : ''}> ${c.label}</label>`).join('')}<p class="hint" style="margin-top:10px">Os valores de vendido, recebido, a receber e lucro são recalculados automaticamente. O que for excluído fica <b>30 dias na Lixeira</b> (Configurações › Dados e backup) e pode voltar.</p>`,
         footer: `<button data-x="no">Cancelar</button><button class="danger" data-x="ok">Sim, excluir</button>` });
       m.el.querySelector('[data-x=no]').onclick = () => { m.close(); resolve(null); };
       m.el.querySelector('[data-x=ok]').onclick = () => { const v = checks.map((_, i) => m.el.querySelector(`[data-c="${i}"]`).checked); m.close(); resolve(v); };
@@ -97,10 +122,10 @@
     const lines = [`Pedido <b>#${o.number}</b> de <b>${esc(clientName(o.clientId))}</b>`];
     if (pays.length) lines.push(`${pays.length} pagamento(s) desse pedido (${money(paid)})`);
     if (o.quoteId && find('quotes', o.quoteId)) lines.push('O orçamento ligado volta para "pendente" (ele não é apagado)');
-    const checks = os ? [{ label: `Excluir também a ordem de serviço <b>${osNum(os.number)}</b>`, on: true }] : [];
+    const checks = os ? [{ label: `Excluir também a ordem de serviço <b>${osNum(os.number)}</b>`, on: false }] : [];
     const ans = await askDelete('Excluir pedido', lines, checks); if (!ans) return false;
     removeById('orders', id);
-    if (pays.length) put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === id)));
+    if (pays.length) removeWhere('payments', p => p.refType === 'order' && p.refId === id);
     if (os) { if (ans[0]) { removeById('os', os.id); if (os.quoteId) unlinkQuote(os.quoteId, 'osId'); } else { const x = find('os', os.id); if (x) { delete x.orderId; upsert('os', x); } } }
     unlinkQuote(o.quoteId, 'orderId');
     toast(`Pedido #${o.number} excluído${os && ans[0] ? ' com a OS' : ''}. Valores recalculados.`);
@@ -112,7 +137,7 @@
     const checks = ord ? [{ label: `Excluir também o pedido <b>#${ord.number}</b> e os pagamentos dele`, on: false }] : [];
     const ans = await askDelete('Excluir ordem de serviço', [`Ordem de serviço <b>${osNum(o.number)}</b> de <b>${esc(clientName(o.clientId))}</b>`], checks); if (!ans) return false;
     removeById('os', id); if (o.quoteId) unlinkQuote(o.quoteId, 'osId');
-    if (ord) { if (ans[0]) { removeById('orders', ord.id); put('payments', get('payments').filter(p => !(p.refType === 'order' && p.refId === ord.id))); unlinkQuote(ord.quoteId, 'orderId'); } else { const x = find('orders', ord.id); if (x && x.osId === id) { delete x.osId; upsert('orders', x); } } }
+    if (ord) { if (ans[0]) { removeById('orders', ord.id); removeWhere('payments', p => p.refType === 'order' && p.refId === ord.id); unlinkQuote(ord.quoteId, 'orderId'); } else { const x = find('orders', ord.id); if (x && x.osId === id) { delete x.osId; upsert('orders', x); } } }
     toast(`OS ${osNum(o.number)} excluída${ord && ans[0] ? ' com o pedido' : ''}. Valores recalculados.`);
     return true;
   }
@@ -538,7 +563,8 @@
         <td data-l="Total" class="nowrap"><b>${osPieces(o)}</b> pç</td><td data-l="Entrega" class="${osLate(o) ? 'late-txt' : ''}">${o.due ? C.br(o.due) : '—'}</td><td>${statusSel(o)}</td>
         <td><div class="qacts">${acts(o)}</div></td></tr>`; };
     const view = (() => { try { return localStorage.getItem('cm-local-os-view') || 'blocos'; } catch (_) { return 'blocos'; } })();
-    el.innerHTML = `<div class="heading"><div><h1>Ordens de serviço</h1><div class="muted">Cliente, contato e cada peça com modelo, tecido, cor e grade de tamanhos. Imprime bonito e vira pedido.</div></div><div class="actions"><button class="primary" data-act="os-new">＋ Ordem de serviço</button></div></div>
+    const lostN = lostOS().length, lostBox = lostN ? `<div class="trial-banner" style="background:#e8f4ff;border-color:#6aa8e8;color:#0d3a66"><span aria-hidden="true">🛟</span><div><b>${lostN} ordem(ns) de serviço não estão na lista</b>, mas os pedidos/orçamentos ainda apontam para elas. Dá para refazer a partir deles (modelo, cor, tamanhos e quantidades). <button class="small primary" data-act="os-recover" style="margin-left:8px">Recuperar agora</button></div></div>` : '';
+    el.innerHTML = `${lostBox}<div class="heading"><div><h1>Ordens de serviço</h1><div class="muted">Cliente, contato e cada peça com modelo, tecido, cor e grade de tamanhos. Imprime bonito e vira pedido.</div></div><div class="actions"><button class="primary" data-act="os-new">＋ Ordem de serviço</button></div></div>
       <div class="grid" style="margin-bottom:14px">
         <button class="metric acc" data-act="os-filter" data-f="aberta"><span>Abertas</span><b>${by('aberta').length}</b><small>esperando produção</small></button>
         <button class="metric" data-act="os-filter" data-f="producao"><span>Em produção</span><b>${by('producao').length}</b><small>na costura / estampa</small></button>
@@ -744,7 +770,7 @@
   // Orçamento → Ordem de serviço: abre a OS já preenchida (dá para mudar tudo antes de salvar).
   function quoteOSData(q) {
     const pieces = [], byKey = {};
-    (q.items || []).forEach(it => {
+    (q.items || []).filter(it => C.isPiece(it)).forEach(it => { // matriz de bordado não vai para a produção
       const key = [it.product || '', it.color || '', it.unit || 0].join('|');
       let p = byKey[key];
       if (!p) { p = byKey[key] = { model: it.product || '', fabric: '', color: it.color || '', details: '', unit: it.unit || 0, img: '', sizes: {}, kids: false }; pieces.push(p); }
@@ -758,6 +784,26 @@
   // Botão "Ordem de serviço" do orçamento: cria (ou atualiza) a OS sozinho e já abre as folhas dos setores.
   // Para mudar algo, é só usar "Editar OS" na tela de impressão (ou abrir pela aba Ordens de serviço).
   // Cria (ou atualiza) a OS a partir dos dados (de um orçamento ou de um pedido) e já abre as folhas dos setores.
+  // OS que sumiram mas ainda são apontadas por um pedido ou orçamento (osId): refaz a partir deles
+  function lostOS() {
+    const have = new Set(get('os').map(o => o.id)), seen = new Set(), out = [];
+    get('orders').forEach(o => { if (o.osId && !have.has(o.osId) && !seen.has(o.osId)) { seen.add(o.osId); out.push({ id: o.osId, order: o, quote: o.quoteId && find('quotes', o.quoteId) }); } });
+    get('quotes').forEach(q => { if (q.osId && !have.has(q.osId) && !seen.has(q.osId)) { seen.add(q.osId); const ord = q.orderId && find('orders', q.orderId); out.push({ id: q.osId, order: ord, quote: q }); } });
+    return out;
+  }
+  function recoverLostOS() {
+    const lost = lostOS(); if (!lost.length) return 0;
+    const s = get('settings'), list = get('os');
+    lost.forEach(l => {
+      const src = l.order || l.quote, q = l.quote;
+      const oi = imgsOf(l.order || {}).length ? imgsOf(l.order) : imgsOf(q || {});
+      const d = quoteOSData({ ...src, contact: (q && q.contact) || src.contact || '', imgs: oi, img: oi[0] || '', title: (q && q.title) || '', notes: '', id: q ? q.id : undefined });
+      if (!q) delete d.quoteId;
+      const o = { id: l.id, number: src.number || C.nextNumber(list), date: src.date || today(), due: src.due || C.defaultDue(today(), s.dueDays, s.holidays), status: l.order && l.order.deliveredAt ? 'entregue' : 'aberta', phone: '', showPrices: false, createdAt: new Date().toISOString(), recovered: true, ...d, ...(l.order ? { orderId: l.order.id } : {}) };
+      list.unshift(o);
+    });
+    put('os', list); return lost.length;
+  }
   function makeOS(d, old, link) {
     const s = get('settings');
     let o;
@@ -1170,9 +1216,17 @@
       b.innerHTML = `<div class="card"><h2>Onde ficam os dados da ${esc(app.shortName)}</h2><div class="notice">
         <p style="margin-top:0"><b>Na nuvem (Supabase):</b> todos os cadastros ficam num banco de dados seguro, num espaço só da ${esc(app.shortName)}. Ninguém de outra empresa consegue ver.</p>
         <p><b>Neste aparelho:</b> uma cópia, para o app abrir e salvar sem internet. Quando a conexão volta, tudo sobe sozinho.</p>
-        <p style="margin-bottom:0"><b>Backup diário:</b> todo dia o sistema guarda uma cópia completa numa pasta só da ${esc(app.shortName)} no Google Drive da START DESIGN (Cadu).</p></div>
+        <p style="margin-bottom:0"><b>Backup automático:</b> uma cópia completa por dia, guardada neste aparelho e na nuvem, dos últimos 30 dias. Excluídos ficam 30 dias na Lixeira.</p></div>
         <p class="muted">Situação: <b>${sess.local ? 'modo de teste (só neste aparelho)' : sess.offline ? 'sem internet agora' : 'conectado à nuvem'}</b> · alterações esperando internet: <b>${window.mmCloudPendingCount ? window.mmCloudPendingCount() : 0}</b></p></div>
+        <div class="card"><h2>🗑️ Lixeira <small class="muted">(30 dias)</small></h2><div data-trash class="list"></div></div>
+        <div class="card"><h2>Backups automáticos</h2><p class="muted">Clique em <b>Restaurar</b> para voltar tudo como estava naquele dia (em todos os aparelhos). Antes de restaurar, o app guarda uma cópia de agora.</p><div class="actions" style="margin-bottom:10px"><button data-act="backup-now">Fazer backup agora</button></div><div data-backups class="list"><p class="muted">Carregando…</p></div></div>
         <div class="card"><h2>Cópia manual</h2><p class="muted">Baixe um arquivo com todos os dados, ou restaure um arquivo baixado antes.</p><div class="actions"><button class="primary" data-act="backup-download">Baixar backup agora</button><label class="primary" style="display:inline-flex;align-items:center;padding:10px 13px;border-radius:11px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-size:14px">Restaurar arquivo<input type="file" accept=".json,application/json" data-change="backup-restore" hidden></label></div></div>`;
+      const tr = get('trash').filter(x => Date.now() - Date.parse(x.deletedAt || 0) < 30 * 86400000);
+      b.querySelector('[data-trash]').innerHTML = tr.length ? tr.map(e => `<div class="row"><div><b>${esc(trashLabel(e))}</b><div class="muted" style="font-size:12px">Excluído em ${new Date(e.deletedAt).toLocaleString('pt-BR')}${e.deletedBy ? ' por ' + esc(e.deletedBy) : ''}</div></div><button class="small" data-act="trash-restore" data-id="${e.id}">↺ Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>';
+      const bl = b.querySelector('[data-backups]');
+      (window.mmBackupsList ? window.mmBackupsList() : Promise.resolve([])).then(list => {
+        bl.innerHTML = list.length ? list.slice(0, 40).map(x => `<div class="row"><div><b>${new Date(x.at).toLocaleString('pt-BR')}</b><div class="muted" style="font-size:12px">${x.where === 'nuvem' ? '☁️ na nuvem' : '💻 neste aparelho'} · ${x.records} conjuntos de dados</div></div><button class="small" data-act="backup-restore-auto" data-where="${x.where}" data-id="${esc(String(x.id))}">Restaurar</button></div>`).join('') : '<p class="muted">Ainda não tem backup automático. O primeiro é feito alguns segundos depois de abrir o app.</p>';
+      }).catch(() => { bl.innerHTML = '<p class="muted">Não foi possível listar os backups agora.</p>'; });
     } else if (ui.cfgTab === 'creditos') {
       renderCredits(b);
     } else if (ui.cfgTab === 'atualizacoes') {
@@ -1327,6 +1381,19 @@
         put(name, list.filter(x => x.id !== id)); render(); return autosaved('ok');
       }
       case 'list-move': { const name = a.dataset.list, list = saveListFromDom(name), i = list.findIndex(x => x.id === id), j = i + Number(a.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; put(name, list); render(); return autosaved('ok'); }
+      case 'os-recover': { const n = recoverLostOS(); toast(n ? `${n} ordem(ns) de serviço recuperada(s). Confira tecido e detalhes, que não vêm do pedido.` : 'Nada para recuperar.'); return render(); }
+      case 'trash-restore': { const e = restoreTrash(id); if (e) { toast(`${trashLabel(e)} voltou da lixeira.`); render(); } return; }
+      case 'backup-now': { if (window.mmBackupNow) window.mmBackupNow().then(() => { toast('Backup feito.'); render(); }).catch(err => toast(err.message)); return; }
+      case 'backup-restore-auto': {
+        (async () => {
+          const where = a.dataset.where, bid = a.dataset.id;
+          const payload = await window.mmBackupGet(where, where === 'nuvem' ? Number(bid) : bid);
+          if (!(await confirmBox(`Voltar todos os dados para o backup de ${payload.createdAtLocal || payload.createdAt}? Isso vale para todos os aparelhos. Antes, o app guarda uma cópia de agora.`, 'Restaurar'))) return;
+          try { await window.mmBackupNow(); } catch (_) {}
+          await window.mmRestore(payload); toast('Dados restaurados.'); render();
+        })().catch(err => toast('Não deu para restaurar: ' + err.message));
+        return;
+      }
       case 'backup-download': {
         const payload = window.mmBackupPayload(), blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = `${C.slug(app.name)}-backup-${today()}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return toast('Backup baixado.');

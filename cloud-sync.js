@@ -99,9 +99,9 @@
   }
   async function hydrate() {
     status('Conferindo dados da nuvem…', 'loading');
-    const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace);
+    const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).like('record_key', 'cm-%');
     if (error) throw error;
-    const remote = new Map((data || []).map(row => [row.record_key, row.record_value]));
+    const remote = new Map((data || []).filter(row => isDataKey(row.record_key)).map(row => [row.record_key, row.record_value])); // backups (bk-…) ficam só na nuvem
     const local = snapshot(), dirty = readDirty(), merged = new Map(), removeRemote = [];
     for (const [key, info] of Object.entries(dirty)) {
       if (!isDataKey(key)) continue;
@@ -125,12 +125,13 @@
     writeDirty({});
     ready = true; rerender();
     status(synced ? `Sincronizado (${synced} alteração(ões) feitas sem internet enviadas)` : 'Sincronizado', 'ready');
+    setTimeout(() => autoBackup().catch(e => console.warn('Backup automático:', e)), 4000);
   }
   function subscribe() {
     if (channel) client.removeChannel(channel);
     channel = client.channel(`cm-records-${workspace}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `workspace=eq.${workspace}` }, payload => {
-        const row = payload.new && payload.new.record_key ? payload.new : payload.old; if (!row || !row.record_key) return;
+        const row = payload.new && payload.new.record_key ? payload.new : payload.old; if (!row || !row.record_key || !isDataKey(row.record_key)) return;
         if (pending.has(row.record_key)) return; // alteração local mais nova ainda vai subir
         applyingRemote = true;
         try { if (payload.eventType === 'DELETE') localStorage.removeItem(row.record_key); else localStorage.setItem(row.record_key, row.record_value); }
@@ -144,6 +145,7 @@
     if (detail.local) { status('Modo de teste: dados só neste aparelho', 'warning'); return; }
     if (detail.offline || !detail.client) { ready = false; status('Sem internet: salvando no aparelho', 'warning'); return; }
     client = detail.client; user = detail.user;
+    try { await preSyncCopy(); } catch (e) { console.warn('Cópia antes de sincronizar:', e); }
     try { await hydrate(); subscribe(); }
     catch (error) { console.error(error); status(navigator.onLine === false ? 'Sem internet: salvando no aparelho' : 'Sem conexão com a nuvem: salvando no aparelho', 'warning'); }
   }
@@ -156,11 +158,59 @@
     const records = snapshot();
     return { format: FORMAT, formatVersion: 1, app: (window.APP_CONFIG || {}).name, workspace, createdAt: new Date().toISOString(), createdAtLocal: new Date().toLocaleString('pt-BR'), recordCount: Object.keys(records).length, records };
   };
+  // ---- Backups automáticos (1 cópia completa por dia, guarda 30 dias) ----
+  // 1) Neste aparelho, no IndexedDB (espaço grande do navegador, separado dos dados) — funciona sempre.
+  // 2) Na nuvem, na tabela malharia_backups (supabase/backups-automaticos.sql) — se a tabela ainda não existir, só pula.
+  const KEEP = 30, BTABLE = 'malharia_backups';
+  const dayStr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function idb() { return new Promise((res, rej) => { const r = indexedDB.open('camomila-backups', 1); r.onupgradeneeded = () => r.result.createObjectStore('bk', { keyPath: 'key' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function idbAll() { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('bk').objectStore('bk').getAll(); t.onsuccess = () => res(t.result || []); t.onerror = () => rej(t.error); }); }
+  async function idbPut(v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('bk', 'readwrite'); t.objectStore('bk').put(v); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  async function idbDel(k) { const db = await idb(); return new Promise(res => { const t = db.transaction('bk', 'readwrite'); t.objectStore('bk').delete(k); t.oncomplete = res; t.onerror = res; }); }
+  async function localBackup(force) {
+    const key = 'dia-' + dayStr(), all = await idbAll();
+    if (!force && all.some(b => b.key === key)) return;
+    const p = window.mmBackupPayload(); if (!p.recordCount) return;
+    await idbPut({ key: force ? 'manual-' + new Date().toISOString() : key, at: new Date().toISOString(), payload: p });
+    const days = (await idbAll()).sort((a, b) => (a.at < b.at ? 1 : -1));
+    for (const b of days.slice(KEEP)) await idbDel(b.key);
+  }
+  async function cloudBackup(force) {
+    if (!ready || !client || !workspace) return;
+    const day = dayStr();
+    if (!force) { const { data, error } = await client.from(BTABLE).select('day').eq('workspace', workspace).eq('day', day).limit(1); if (error) return; if (data && data.length) return; }
+    const p = window.mmBackupPayload(); if (!p.recordCount) return;
+    const { error } = await client.from(BTABLE).insert({ workspace, day, payload: JSON.stringify(p), records: p.recordCount, auto: !force });
+    if (error) return;
+    const { data: list } = await client.from(BTABLE).select('id,created_at').eq('workspace', workspace).order('created_at', { ascending: false });
+    const old = (list || []).slice(KEEP).map(x => x.id); if (old.length) await client.from(BTABLE).delete().in('id', old);
+  }
+  // cópia do que está NESTE aparelho antes de puxar a nuvem (1 por dia): se a nuvem estiver errada, os dados daqui não se perdem
+  async function preSyncCopy() {
+    const recs = snapshot(); if (!Object.keys(recs).length) return;
+    const key = 'antes-sync-' + dayStr(), all = await idbAll(); if (all.some(b => b.key === key)) return;
+    const p = window.mmBackupPayload(); p.note = 'cópia do aparelho antes de sincronizar';
+    await idbPut({ key, at: new Date().toISOString(), payload: p });
+  }
+  async function autoBackup() { try { await localBackup(false); } catch (e) { console.warn('Backup no aparelho:', e); } try { await cloudBackup(false); } catch (e) { console.warn('Backup na nuvem:', e); } }
+  window.mmBackupNow = async () => { await localBackup(true); await cloudBackup(true); };
+  window.mmBackupsList = async () => {
+    const local = (await idbAll().catch(() => [])).map(b => ({ where: 'aparelho', id: b.key, at: b.at, records: b.payload.recordCount }));
+    let cloud = [];
+    if (ready && client) { const { data, error } = await client.from(BTABLE).select('id,created_at,records,auto').eq('workspace', workspace).order('created_at', { ascending: false }); if (!error) cloud = (data || []).map(b => ({ where: 'nuvem', id: b.id, at: b.created_at, records: b.records })); }
+    return cloud.concat(local).sort((a, b) => (a.at < b.at ? 1 : -1));
+  };
+  window.mmBackupGet = async (where, id) => {
+    if (where === 'aparelho') { const b = (await idbAll()).find(x => x.key === id); if (!b) throw new Error('Backup não encontrado.'); return b.payload; }
+    const { data, error } = await client.from(BTABLE).select('payload').eq('id', id).single(); if (error) throw error; return JSON.parse(data.payload);
+  };
+  // também guarda uma cópia no aparelho mesmo sem internet (modo offline)
+  window.addEventListener('cm-auth-ready', () => setTimeout(() => localBackup(false).catch(() => {}), 6000));
   window.mmRestore = async function (payload) {
     if (payload.format !== FORMAT || !payload.records || typeof payload.records !== 'object') throw new Error('Este arquivo não é um backup válido do app.');
     const records = Object.entries(payload.records).filter(([k, v]) => isDataKey(k) && typeof v === 'string');
     if (ready && client) {
-      const { error } = await client.from(TABLE).delete().eq('workspace', workspace); if (error) throw error;
+      const { error } = await client.from(TABLE).delete().eq('workspace', workspace).like('record_key', 'cm-%'); if (error) throw error;
       if (records.length) { const { error: e2 } = await client.from(TABLE).upsert(records.map(([record_key, record_value]) => ({ workspace, record_key, record_value })), { onConflict: 'workspace,record_key' }); if (e2) throw e2; }
     }
     applyingRemote = !ready ? false : true;
