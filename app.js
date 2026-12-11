@@ -318,7 +318,7 @@
   // ======================= Clientes (campo reutilizável) =======================
   function clientField(selectedId = '', area = ui.area, required = true) {
     const list = clientsOf(area).concat(selectedId && !clientsOf(area).some(c => c.id === selectedId) && find('clients', selectedId) ? [find('clients', selectedId)] : []).slice().sort((a, b) => a.name.localeCompare(b.name));
-    return `<label class="wide">Cliente<select data-client-select ${required ? 'required' : ''}><option value="">Selecione…</option>${list.map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="__new">＋ Cadastrar novo cliente</option></select></label>
+    return `<label class="wide">Cliente<select data-client-select ${required ? 'required' : ''}><option value="">Selecione…</option><option value="__new">＋ Cadastrar novo cliente</option>${list.map(c => `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <div class="wide form hidden" data-client-new style="gap:10px"><label>Nome do cliente<input data-cn-name placeholder="Nome"></label><label>WhatsApp<input data-cn-phone data-phone inputmode="tel" placeholder="(99) 99999-9999"></label></div>`;
   }
   function bindClientField(m) {

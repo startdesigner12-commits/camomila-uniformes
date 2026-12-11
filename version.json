@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.2",
-  "notes": "Usuário de teste do programador.",
+  "version": "1.16.3",
+  "notes": "Cadastrar novo cliente no topo da lista.",
   "releases": [
+    {
+      "version": "1.16.3",
+      "date": "11/12/2026",
+      "changes": [
+        "Na escolha de cliente (orçamento, pedido, OS), a opção \"＋ Cadastrar novo cliente\" agora fica logo no topo da lista."
+      ]
+    },
     {
       "version": "1.16.2",
       "date": "11/12/2026",
