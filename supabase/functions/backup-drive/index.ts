@@ -4,12 +4,13 @@
 // Depois, na função: desligar "Verify JWT with legacy secret".
 // Segredos (Edge Functions > Secrets):
 //   GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, GOOGLE_DRIVE_REFRESH_TOKEN  (autorizados com cadubcciifma@gmail.com)
-//   CAMOMILA_DRIVE_FOLDER  = id da pasta "Camomila" (o código depois de /folders/ no link da pasta)
 //   CAMOMILA_CRON_SECRET   = uma senha longa qualquer (a MESMA guardada no Vault com esse nome)
 // Também aceita chamada do administrador logado no app (botão "Testar backup no Drive").
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const WORKSPACE = 'camomila';
+// pasta "Camomila" no Drive do cadubcciifma@gmail.com (pode trocar pelo segredo CAMOMILA_DRIVE_FOLDER)
+const FOLDER = Deno.env.get('CAMOMILA_DRIVE_FOLDER') || '1umzyXG264huBzLPTN4SYHFiQInQROVy1';
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 const env = (n: string) => { const v = Deno.env.get(n); if (!v) throw new Error(`Falta o segredo ${n}`); return v; };
@@ -46,7 +47,7 @@ Deno.serve(async req => {
     const payload = { format: 'MALHARIA-BACKUP', formatVersion: 1, app: 'Camomila Uniformes', workspace: WORKSPACE, createdAt: new Date().toISOString(),
       createdAtLocal: new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }), recordCount: Object.keys(records).length, records,
       notice: 'Backup automático diário da Camomila. Para voltar: no app, Configurações › Dados e backup › Restaurar arquivo.' };
-    const up = await upload(await googleToken(), env('CAMOMILA_DRIVE_FOLDER'), `CAMOMILA-BACKUP-${stamp()}.json`, JSON.stringify(payload));
+    const up = await upload(await googleToken(), FOLDER, `CAMOMILA-BACKUP-${stamp()}.json`, JSON.stringify(payload));
     return json({ ok: true, file: up.name, id: up.id, records: payload.recordCount });
   } catch (e) { console.error(e); return json({ error: e instanceof Error ? e.message : 'Falha no backup' }, 500); }
 });
