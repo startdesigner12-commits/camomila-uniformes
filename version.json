@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.4",
-  "notes": "Início: \"Recebido no mês\".",
+  "version": "1.16.5",
+  "notes": "Orçamentos nunca são apagados.",
   "releases": [
+    {
+      "version": "1.16.5",
+      "date": "11/12/2026",
+      "changes": [
+        "Orçamentos nunca são apagados. O botão Excluir virou \"✕ Cancelar orçamento\": o orçamento vai para \"Recusados / cancelados\" e pode ser reaberto. Orçamentos que já estavam na lixeira não vencem mais."
+      ]
+    },
     {
       "version": "1.16.4",
       "date": "11/12/2026",
@@ -516,7 +523,7 @@
     },
     {
       "path": "app.js",
-      "size": 175959
+      "size": 176522
     },
     {
       "path": "auth.js",
@@ -619,5 +626,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6021605
+  "bytes": 6022168
 }

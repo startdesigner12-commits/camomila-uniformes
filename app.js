@@ -44,7 +44,7 @@
   function toTrash(name, items) {
     if (!TRASHABLE[name] || !items.length) return;
     const se = window.MM_SESSION || {}, now = Date.now(), keep = 30 * 86400000;
-    const t = get('trash').filter(x => now - Date.parse(x.deletedAt || 0) < keep);
+    const t = get('trash').filter(x => x.kind === 'quotes' || now - Date.parse(x.deletedAt || 0) < keep); // orçamento na lixeira nunca vence
     items.forEach(item => t.unshift({ id: C.uid('tr'), kind: name, item, deletedAt: new Date().toISOString(), deletedBy: meName() || se.username || '' }));
     put('trash', t.slice(0, 500));
   }
@@ -706,7 +706,7 @@
     let list = f === 'todos' ? all.slice() : all.filter(x => quoteStatus(x) === f);
     if (q) list = list.filter(x => (clientName(x.clientId) + ' ' + x.number + ' ' + (x.title || '') + ' ' + (x.items || []).map(i => i.product).join(' ')).toLowerCase().includes(q));
     list.sort((a, b) => (b.number || 0) - (a.number || 0));
-    const chips = [['todos', 'Todos', all.length], ['aberto', 'Em aberto', open.length], ['vencido', 'Vencidos', late.length], ['aprovado', 'Aprovados', ok.length], ['recusado', 'Recusados', no.length]];
+    const chips = [['todos', 'Todos', all.length], ['aberto', 'Em aberto', open.length], ['vencido', 'Vencidos', late.length], ['aprovado', 'Aprovados', ok.length], ['recusado', 'Recusados / cancelados', no.length]];
     el.innerHTML = `<div class="heading"><div><h1>Orçamentos</h1><div class="muted">Monte, envie e acompanhe. Aprovou? Vira pedido com um toque.</div></div><div class="actions"><button class="primary" data-act="quote-new">＋ Orçamento</button></div></div>
       <div class="grid" style="margin-bottom:14px">
         <button class="metric acc" data-act="quote-filter" data-f="aberto"><span>Em aberto</span><b>${C.brl(tot(open))}</b><small>${open.length} orçamento${open.length === 1 ? '' : 's'}${expiring ? ` · ${expiring} vence${expiring === 1 ? '' : 'm'} em até 3 dias` : ''}</small></button>
@@ -752,7 +752,7 @@
         <label class="wide">Observações (opcional)<textarea data-f="notes" rows="2" placeholder="Ex.: arte inclusa, frete por conta do cliente…">${esc(qd.notes)}</textarea></label>
         <p class="hint wide">Prazo de entrega e forma de pagamento entram sozinhos no orçamento. Para mudar, vá em Configurações › Produção.</p>
         <datalist id="qSizes">${['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16', 'Único'].map(v => `<option value="${v}">`).join('')}</datalist><datalist id="qModels">${['Matriz bordado'].concat(models.filter(v => v.toLowerCase() !== 'matriz bordado')).map(v => `<option value="${esc(v)}">`).join('')}</datalist></form>`,
-      footer: `${existing ? '<button class="danger" data-x="del">Excluir</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="btn-ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
+      footer: `${existing && qd.status !== 'recusado' && qd.status !== 'aprovado' ? '<button class="danger" data-x="del">✕ Cancelar orçamento</button>' : ''}${qd.status === 'aprovado' && qd.orderId && find('orders', qd.orderId) ? '<button data-x="approve">Ver pedido</button>' : '<button class="btn-ok" data-x="approve">✓ Aprovar orçamento</button>'}<button data-x="to-os">▤ Ordem de serviço</button><button data-x="save">Salvar</button><button class="primary" data-x="pdf">Salvar e gerar imagem</button>` });
     bindClientField(m); bindItems(m);
     const save = () => {
       try {
@@ -765,7 +765,8 @@
     m.q('[data-x=pdf]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quotePdf(qd.id); } };
     m.q('[data-x=approve]').onclick = () => { if (save()) { m.clearDraft(); m.close(); approveQuote(qd.id); } };
     m.q('[data-x=to-os]').onclick = () => { if (save()) { m.clearDraft(); m.close(); render(); quoteToOS(qd.id); } };
-    if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Excluir este orçamento?')) { m.clearDraft(); removeById('quotes', qd.id); m.close(); render(); } };
+    // orçamento nunca é apagado: "cancelar" só muda a situação (fica em Recusados / cancelados e pode ser reaberto)
+    if (m.q('[data-x=del]')) m.q('[data-x=del]').onclick = async () => { if (await confirmBox('Cancelar este orçamento? Ele não é apagado: fica guardado em "Recusados / cancelados" e pode ser reaberto quando quiser.', 'Cancelar orçamento')) { m.clearDraft(); const q = find('quotes', qd.id); if (q) { q.status = 'recusado'; q.updatedAt = new Date().toISOString(); upsert('quotes', q); } m.close(); render(); toast('Orçamento cancelado (continua guardado).'); } };
   }
   // Orçamento → Ordem de serviço: abre a OS já preenchida (dá para mudar tudo antes de salvar).
   function quoteOSData(q) {
@@ -1221,7 +1222,7 @@
         <div class="card"><h2>🗑️ Lixeira <small class="muted">(30 dias)</small></h2><div data-trash class="list"></div></div>
         <div class="card"><h2>Backups automáticos</h2><p class="muted">Clique em <b>Restaurar</b> para voltar tudo como estava naquele dia (em todos os aparelhos). Antes de restaurar, o app guarda uma cópia de agora.</p><div class="actions" style="margin-bottom:10px"><button data-act="backup-now">Fazer backup agora</button>${(window.MM_SESSION || {}).role === 'admin' && !sess.local ? '<button data-act="drive-backup">☁️ Enviar backup para o Google Drive agora</button>' : ''}</div><div data-backups class="list"><p class="muted">Carregando…</p></div></div>
         <div class="card"><h2>Cópia manual</h2><p class="muted">Baixe um arquivo com todos os dados, ou restaure um arquivo baixado antes.</p><div class="actions"><button class="primary" data-act="backup-download">Baixar backup agora</button><label class="primary" style="display:inline-flex;align-items:center;padding:10px 13px;border-radius:11px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);color:var(--text);font-size:14px">Restaurar arquivo<input type="file" accept=".json,application/json" data-change="backup-restore" hidden></label></div></div>`;
-      const tr = get('trash').filter(x => Date.now() - Date.parse(x.deletedAt || 0) < 30 * 86400000);
+      const tr = get('trash').filter(x => x.kind === 'quotes' || Date.now() - Date.parse(x.deletedAt || 0) < 30 * 86400000);
       b.querySelector('[data-trash]').innerHTML = tr.length ? tr.map(e => `<div class="row"><div><b>${esc(trashLabel(e))}</b><div class="muted" style="font-size:12px">Excluído em ${new Date(e.deletedAt).toLocaleString('pt-BR')}${e.deletedBy ? ' por ' + esc(e.deletedBy) : ''}</div></div><button class="small" data-act="trash-restore" data-id="${e.id}">↺ Restaurar</button></div>`).join('') : '<p class="muted">A lixeira está vazia.</p>';
       const bl = b.querySelector('[data-backups]');
       (window.mmBackupsList ? window.mmBackupsList() : Promise.resolve([])).then(list => {
