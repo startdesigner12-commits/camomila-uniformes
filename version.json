@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.9",
-  "notes": "Dados e backup: contagem do aparelho e botão para baixar tudo da nuvem.",
+  "version": "1.16.10",
+  "notes": "Correção: a tela não zera mais quando outro aparelho atualiza; proteção contra apagar dados em massa.",
   "releases": [
+    {
+      "version": "1.16.10",
+      "date": "14/12/2026",
+      "changes": [
+        "Corrigido: quando outro aparelho salvava, a lista de pedidos podia aparecer zerada até fechar e abrir o app (a nuvem não perdia nada)",
+        "Proteção: nenhum aparelho consegue mais apagar vários pedidos/OS/orçamentos de uma vez na nuvem",
+        "Aparelho desatualizado não sobrescreve mais a nuvem com uma lista velha"
+      ]
+    },
     {
       "version": "1.16.9",
       "date": "14/12/2026",
@@ -561,7 +570,7 @@
     },
     {
       "path": "cloud-sync.js",
-      "size": 18453
+      "size": 20837
     },
     {
       "path": "config.js",
@@ -577,7 +586,7 @@
     },
     {
       "path": "index.html",
-      "size": 12317
+      "size": 12318
     },
     {
       "path": "manifest.webmanifest",
@@ -601,7 +610,7 @@
     },
     {
       "path": "updates.js",
-      "size": 13818
+      "size": 13819
     },
     {
       "path": "assets/icon-180.png",

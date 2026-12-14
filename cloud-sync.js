@@ -39,17 +39,27 @@
     }
     writeDirty(d);
   }
+  // Proteção: uma lista (pedidos, OS, orçamentos…) nunca perde de uma vez vários registros por causa de um aparelho.
+  // Exclusão de verdade é uma por vez; "sumir" 4+ registros e 40%+ da lista só acontece por aparelho desatualizado/zerado.
+  const parseList = v => { try { const a = JSON.parse(v ?? 'null'); return Array.isArray(a) ? a : null; } catch { return null; } };
+  function bigLoss(fromList, toList) {
+    if (!fromList || !toList) return false;
+    const to = new Set(toList.map(idOf)), lost = fromList.filter(x => idOf(x) && !to.has(idOf(x))).length;
+    return lost > 3 && lost >= fromList.filter(idOf).length * 0.4;
+  }
+  function union(primary, extra) { const have = new Set(primary.map(idOf).filter(Boolean)); return primary.concat(extra.filter(x => idOf(x) && !have.has(idOf(x)))); }
   function mergeRecords(remoteValue, localValue, info) {
-    if (info === true || remoteValue == null) return localValue;
-    try {
-      const remote = JSON.parse(remoteValue), local = JSON.parse(localValue ?? '[]');
-      if (!Array.isArray(remote) || !Array.isArray(local)) return localValue;
-      const localMap = new Map(local.filter(idOf).map(x => [idOf(x), x])), changed = new Set(info.ids), removed = new Set(info.deleted);
-      let out = remote.filter(x => !removed.has(idOf(x))).map(x => changed.has(idOf(x)) && localMap.has(idOf(x)) ? localMap.get(idOf(x)) : x);
-      const present = new Set(out.map(idOf));
-      out = local.filter(x => changed.has(idOf(x)) && !present.has(idOf(x))).concat(out);
-      return JSON.stringify(out);
-    } catch { return localValue; }
+    if (remoteValue == null) return localValue;
+    const remote = parseList(remoteValue), local = parseList(localValue ?? '[]');
+    if (!remote || !local) return info ? localValue : remoteValue;
+    if (!info || info === true) return JSON.stringify(union(local, remote)); // sem saber o que mudou: junta, nunca apaga
+    const localMap = new Map(local.filter(idOf).map(x => [idOf(x), x])), changed = new Set(info.ids);
+    let removed = new Set(info.deleted);
+    if (removed.size > 3 && removed.size >= remote.filter(idOf).length * 0.4) { console.warn('Exclusão em massa bloqueada', removed.size); removed = new Set(); }
+    let out = remote.filter(x => !removed.has(idOf(x))).map(x => changed.has(idOf(x)) && localMap.has(idOf(x)) ? localMap.get(idOf(x)) : x);
+    const present = new Set(out.map(idOf));
+    out = local.filter(x => changed.has(idOf(x)) && !present.has(idOf(x))).concat(out);
+    return JSON.stringify(out);
   }
 
   function status(message, state = '') {
@@ -65,20 +75,19 @@
     // Junta registro por registro com o que está na nuvem antes de enviar: se este aparelho estava com a lista antiga
     // (ex.: o celular não viu que o PC excluiu um pedido), ele não manda a lista velha inteira de volta.
     try {
-      const dirty = readDirty(), lists = upserts.filter(u => dirty[u.record_key] && dirty[u.record_key] !== true);
-      if (lists.length) {
-        const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).in('record_key', lists.map(u => u.record_key));
-        if (!error && data) {
-          const remote = new Map(data.map(r => [r.record_key, r.record_value]));
-          upserts = upserts.map(u => {
-            const info = dirty[u.record_key]; if (!info || info === true || !remote.has(u.record_key)) return u;
-            const merged = mergeRecords(remote.get(u.record_key), u.record_value, info);
-            if (merged !== u.record_value && rawGet(u.record_key) === u.record_value) { applyingRemote = true; try { localStorage.setItem(u.record_key, merged); } finally { applyingRemote = false; } setTimeout(rerender, 0); }
-            return { ...u, record_value: merged };
-          });
-        }
+      const dirty = readDirty(), keys = upserts.map(u => u.record_key);
+      if (keys.length) {
+        const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).in('record_key', keys);
+        if (error) throw error;
+        const remote = new Map((data || []).map(r => [r.record_key, r.record_value]));
+        upserts = upserts.filter(u => dirty[u.record_key] || !remote.has(u.record_key)).map(u => {
+          if (!remote.has(u.record_key)) return u;
+          const merged = mergeRecords(remote.get(u.record_key), u.record_value, dirty[u.record_key]);
+          if (merged !== u.record_value && rawGet(u.record_key) === u.record_value) { applyingRemote = true; try { localStorage.setItem(u.record_key, merged); } finally { applyingRemote = false; } setTimeout(rerender, 0); }
+          return { ...u, record_value: merged };
+        });
       }
-    } catch (e) { console.warn('Junção antes de enviar:', e); }
+    } catch (e) { console.warn('Junção antes de enviar:', e); changes.forEach(([k, v]) => { if (!pending.has(k)) pending.set(k, v); }); clearTimeout(flushTimer); flushTimer = setTimeout(flush, 5000); return; }
     const removals = changes.filter(([, v]) => v === null).map(([k]) => k);
     try {
       if (upserts.length) { const { error } = await client.from(TABLE).upsert(upserts, { onConflict: 'workspace,record_key' }); if (error) throw error; }
@@ -114,7 +123,12 @@
     applyingRemote = true;
     try {
       if (foreign) Object.keys(local).forEach(k => localStorage.removeItem(k));
-      for (const [key, value] of remote) if (!merged.has(key) && !removeRemote.includes(key)) localStorage.setItem(key, value);
+      for (const [key, value] of remote) {
+        if (merged.has(key) || removeRemote.includes(key)) continue;
+        const l = !foreign && parseList(local[key]), r = parseList(value);
+        if (l && r && bigLoss(l, r)) { merged.set(key, JSON.stringify(union(r, l))); console.warn('Nuvem com registros a menos em', key, '— mantidos os deste aparelho'); continue; }
+        localStorage.setItem(key, value);
+      }
       for (const [key, value] of merged) localStorage.setItem(key, value);
     } finally { applyingRemote = false; }
     rawSet('cm-local-owner', workspace);
@@ -130,11 +144,22 @@
   function subscribe() {
     if (channel) client.removeChannel(channel);
     channel = client.channel(`cm-records-${workspace}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `workspace=eq.${workspace}` }, payload => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE, filter: `workspace=eq.${workspace}` }, async payload => {
         const row = payload.new && payload.new.record_key ? payload.new : payload.old; if (!row || !row.record_key || !isDataKey(row.record_key)) return;
         if (pending.has(row.record_key)) return; // alteração local mais nova ainda vai subir
+        let value = row.record_value;
+        // Listas grandes chegam pelo aviso em tempo real SEM o conteúdo (limite do Supabase). Antes isso virava lista vazia na tela.
+        // Agora o app busca o registro completo na nuvem.
+        if (payload.eventType !== 'DELETE' && typeof value !== 'string') {
+          const { data, error } = await client.from(TABLE).select('record_value').eq('workspace', workspace).eq('record_key', row.record_key).maybeSingle();
+          if (error || !data || typeof data.record_value !== 'string') return;
+          value = data.record_value;
+        }
+        if (payload.eventType === 'DELETE' && !row.record_key) return;
+        if (pending.has(row.record_key)) return;
+        if (payload.eventType !== 'DELETE' && bigLoss(parseList(rawGet(row.record_key)), parseList(value))) { console.warn('Atualização ignorada: apagaria vários registros de', row.record_key); status('Atualização de outro aparelho bloqueada (apagaria dados)', 'warning'); return; }
         applyingRemote = true;
-        try { if (payload.eventType === 'DELETE') localStorage.removeItem(row.record_key); else localStorage.setItem(row.record_key, row.record_value); }
+        try { if (payload.eventType === 'DELETE') localStorage.removeItem(row.record_key); else localStorage.setItem(row.record_key, value); }
         finally { applyingRemote = false; }
         rerender(); status('Atualizado por outro aparelho', 'ready');
       }).subscribe();
