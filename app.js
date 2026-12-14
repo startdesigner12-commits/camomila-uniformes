@@ -52,7 +52,7 @@
   function removeWhere(name, fn) { const list = get(name), gone = list.filter(fn); if (!gone.length) return; toTrash(name, gone); put(name, list.filter(x => !fn(x))); }
   function restoreTrash(tid) {
     const t = get('trash'), e = t.find(x => x.id === tid); if (!e) return null;
-    const list = get(e.kind); if (!list.some(x => x.id === e.item.id)) { list.unshift(e.item); put(e.kind, list); }
+    const list = get(e.kind); if (!list.some(x => x.id === e.item.id)) { if (['orders', 'quotes', 'os'].includes(e.kind)) e.item.number = C.nextNumber(list); list.unshift(e.item); put(e.kind, list); }
     put('trash', t.filter(x => x.id !== tid)); return e;
   }
   function trashLabel(e) {
@@ -116,6 +116,16 @@
     });
   }
   function unlinkQuote(qid, field) { const q = qid && find('quotes', qid); if (!q) return; if (field === 'orderId') { delete q.orderId; if (q.status === 'aprovado') q.status = 'pendente'; } else delete q.osId; q.updatedAt = new Date().toISOString(); upsert('quotes', q); }
+  // Pedidos sempre em sequência 1, 2, 3… (sem buraco): o último número = total de pedidos
+  function compactOrderNumbers() { return ['orders', 'quotes', 'os'].reduce((n, k) => n + compactNumbers(k), 0); }
+  function compactNumbers(kind) { // pedidos, orçamentos e OS: sempre 1, 2, 3… sem buraco
+    const list = get(kind); if (!list.length) return 0;
+    const sorted = list.slice().sort((a, b) => (Number(a.number) || 0) - (Number(b.number) || 0) || String(a.date || '').localeCompare(String(b.date || '')) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+    let changed = 0;
+    sorted.forEach((o, i) => { if (Number(o.number) !== i + 1) { o.number = i + 1; o.updatedAt = new Date().toISOString(); changed++; } });
+    if (changed) put(kind, list);
+    return changed;
+  }
   async function deleteOrder(id) {
     const o = find('orders', id); if (!o) return false;
     const pays = get('payments').filter(p => p.refType === 'order' && p.refId === id), paid = pays.reduce((a, p) => a + Number(p.amount || p.value || 0), 0), os = osOfOrder(o);
@@ -128,6 +138,7 @@
     if (pays.length) removeWhere('payments', p => p.refType === 'order' && p.refId === id);
     if (os) { if (ans[0]) { removeById('os', os.id); if (os.quoteId) unlinkQuote(os.quoteId, 'osId'); } else { const x = find('os', os.id); if (x) { delete x.orderId; upsert('os', x); } } }
     unlinkQuote(o.quoteId, 'orderId');
+    compactOrderNumbers();
     toast(`Pedido #${o.number} excluído${os && ans[0] ? ' com a OS' : ''}. Valores recalculados.`);
     return true;
   }
@@ -136,8 +147,8 @@
     const ord = o.orderId && find('orders', o.orderId);
     const checks = ord ? [{ label: `Excluir também o pedido <b>#${ord.number}</b> e os pagamentos dele`, on: false }] : [];
     const ans = await askDelete('Excluir ordem de serviço', [`Ordem de serviço <b>${osNum(o.number)}</b> de <b>${esc(clientName(o.clientId))}</b>`], checks); if (!ans) return false;
-    removeById('os', id); if (o.quoteId) unlinkQuote(o.quoteId, 'osId');
-    if (ord) { if (ans[0]) { removeById('orders', ord.id); removeWhere('payments', p => p.refType === 'order' && p.refId === ord.id); unlinkQuote(ord.quoteId, 'orderId'); } else { const x = find('orders', ord.id); if (x && x.osId === id) { delete x.osId; upsert('orders', x); } } }
+    removeById('os', id); if (o.quoteId) unlinkQuote(o.quoteId, 'osId'); setTimeout(compactOrderNumbers, 0);
+    if (ord) { if (ans[0]) { removeById('orders', ord.id); removeWhere('payments', p => p.refType === 'order' && p.refId === ord.id); unlinkQuote(ord.quoteId, 'orderId'); compactOrderNumbers(); } else { const x = find('orders', ord.id); if (x && x.osId === id) { delete x.osId; upsert('orders', x); } } }
     toast(`OS ${osNum(o.number)} excluída${ord && ans[0] ? ' com o pedido' : ''}. Valores recalculados.`);
     return true;
   }
@@ -527,12 +538,20 @@
     const s = state(), stages = new Map(s.stages.map(x => [x.id, x.name])), pays = s.payments;
     let list = s.orders.filter(o => inPeriod(o) && (f === 'todos' || (f === 'abertos' ? !C.orderDone(o) : C.orderDone(o))));
     if (q) list = list.filter(o => (clientName(o.clientId) + ' ' + o.number + ' ' + (o.items || []).map(i => i.product).join(' ')).toLowerCase().includes(q));
-    list.sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
-    el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Buscar cliente, número ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select></div>
-      <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>#</th><th>Cliente</th><th>Peças</th><th>Prazo</th><th>Etapa</th><th class="right">Total</th><th>Pagamento</th></tr></thead><tbody>
+    // ordenar: clique no título da coluna (de novo inverte) ou escolha em "Ordenar por"; o app lembra a escolha
+    let so = { k: 'num', dir: 1 }; try { so = JSON.parse(localStorage.getItem('cm-local-ordsort')) || so; } catch (_) {}
+    const stIdx = new Map(s.stages.map((x, i) => [x.id, i])), coll = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
+    const KEYS = { num: o => Number(o.number) || 0, cli: o => clientName(o.clientId), pcs: o => C.piecesOf(o.items), due: o => o.due || '9999', stage: o => stIdx.has(o.stageId) ? stIdx.get(o.stageId) : 0, total: o => C.orderTotal(o), pay: o => { const t = C.orderTotal(o); return t ? C.paidSum(C.paymentsFor('order', o.id, pays)) / t : 1; } };
+    const kf = KEYS[so.k] || KEYS.due;
+    list.sort((a, b) => { const x = kf(a), y = kf(b); const r = typeof x === 'string' ? coll.compare(x, y) : x - y; return (r || (Number(a.number) - Number(b.number))) * so.dir; });
+    const th = (k, label, cls = '') => `<th class="sortable ${cls} ${so.k === k ? 'on' : ''}" data-act="ord-sort" data-k="${k}" title="Ordenar">${label}${so.k === k ? (so.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+    const sortSel = `<select data-ordsort title="Ordenar por">${[['num', 'Nº do pedido'], ['cli', 'Cliente (A–Z)'], ['stage', 'Etapa'], ['due', 'Prazo'], ['pcs', 'Peças'], ['total', 'Total'], ['pay', 'Pagamento']].map(([k, l]) => `<option value="${k}" ${so.k === k ? 'selected' : ''}>Ordenar: ${l}</option>`).join('')}</select>`;
+    el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Buscar cliente, número ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select>${sortSel}</div>
+      <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr>${th('num', '#')}${th('cli', 'Cliente')}${th('pcs', 'Peças')}${th('due', 'Prazo')}${th('stage', 'Etapa')}${th('total', 'Total', 'right')}${th('pay', 'Pagamento')}</tr></thead><tbody>
       ${list.map(o => { const total = C.orderTotal(o), st = C.paymentStatus(total, C.paymentsFor('order', o.id, pays)); return `<tr class="click" data-act="order-open" data-id="${o.id}"><td>#${o.number}</td><td><b>${esc(clientName(o.clientId))}</b>${byLine(o)}</td><td data-l="Peças">${C.piecesOf(o.items)}</td><td>${dueTag(o.due, C.orderDone(o))}</td><td data-l="Etapa">${esc(stages.get(o.stageId) || s.stages[0]?.name || '')}</td><td class="right nowrap">${C.brl(total)}</td><td>${pill(st)}</td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
     el.querySelector('[data-search=ordersFilter]').value = f;
+    el.querySelector('[data-ordsort]').onchange = e => { const k = e.target.value; try { localStorage.setItem('cm-local-ordsort', JSON.stringify({ k, dir: 1 })); } catch (_) {} render(); };
   }
 
   function quoteStatus(q) { if (q.status === 'aprovado' || q.status === 'recusado') return q.status; const until = C.shift(q.date, Number(q.validDays) || 15); return until < today() ? 'vencido' : 'aberto'; }
@@ -1399,6 +1418,7 @@
       }
       case 'list-move': { const name = a.dataset.list, list = saveListFromDom(name), i = list.findIndex(x => x.id === id), j = i + Number(a.dataset.d); if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; put(name, list); render(); return autosaved('ok'); }
       case 'os-recover': { const n = recoverLostOS(); toast(n ? `${n} ordem(ns) de serviço recuperada(s). Confira tecido e detalhes, que não vêm do pedido.` : 'Nada para recuperar.'); return render(); }
+      case 'ord-sort': { let so = { k: 'num', dir: 1 }; try { so = JSON.parse(localStorage.getItem('cm-local-ordsort')) || so; } catch (_) {} so = so.k === a.dataset.k ? { k: so.k, dir: -so.dir } : { k: a.dataset.k, dir: 1 }; try { localStorage.setItem('cm-local-ordsort', JSON.stringify(so)); } catch (_) {} return render(); }
       case 'trash-restore': { const e = restoreTrash(id); if (e) { toast(`${trashLabel(e)} voltou da lixeira.`); render(); } return; }
       case 'drive-backup': {
         (async () => { const supa = window.mmSupabase && window.mmSupabase(); if (!supa) throw new Error('sem conexão com a nuvem');
@@ -1499,6 +1519,7 @@
     let last = 'inicio'; try { last = localStorage.getItem('cm-local-page') || 'inicio'; } catch (_) {}
     go(last);
     setTimeout(() => { if (!dailyCheer()) trialPopup(); }, 1200);
+    setTimeout(() => { try { if (compactOrderNumbers()) render(); } catch (_) {} }, 6000); // fecha buracos na numeração dos pedidos (depois de sincronizar)
     setInterval(() => { if (!document.querySelector('.modal')) window.camomilaRender(); }, 60000);
   });
   document.querySelectorAll('img.logo').forEach(i => { if (!window.CamomilaTheme) i.src = app.logo; }); document.querySelectorAll('#authLogo').forEach(i => { i.src = app.logoPrint || app.logo; });

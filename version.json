@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.7",
-  "notes": "Mensagem do dia.",
+  "version": "1.16.8",
+  "notes": "Pedidos: ordenar por coluna e numeração sempre em sequência.",
   "releases": [
+    {
+      "version": "1.16.8",
+      "date": "14/12/2026",
+      "changes": [
+        "Pedidos (lista): clique no título da coluna para ordenar por número, cliente (A–Z), etapa, prazo, peças, total ou pagamento. Clicar de novo inverte a ordem, e o app lembra a escolha. Também tem o menu \"Ordenar\".",
+        "Numeração sempre em sequência (1, 2, 3…) em pedidos, orçamentos e ordens de serviço. Se um for excluído, os seguintes sobem e fecham o buraco, então o último número é o total."
+      ]
+    },
     {
       "version": "1.16.7",
       "date": "13/12/2026",
@@ -533,11 +541,11 @@
     },
     {
       "path": "app.css",
-      "size": 48316
+      "size": 48460
     },
     {
       "path": "app.js",
-      "size": 178333
+      "size": 181460
     },
     {
       "path": "auth.js",
@@ -640,5 +648,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6024170
+  "bytes": 6027441
 }
