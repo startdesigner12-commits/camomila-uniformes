@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.6",
-  "notes": "Início: Recebido hoje.",
+  "version": "1.16.7",
+  "notes": "Mensagem do dia.",
   "releases": [
+    {
+      "version": "1.16.7",
+      "date": "13/12/2026",
+      "changes": [
+        "Todo dia, ao abrir o app, a Camila recebe a mensagem \"FORÇA PRA ENFRENTAR O DIA\" (uma vez por dia, juntando PC e celular)."
+      ]
+    },
     {
       "version": "1.16.6",
       "date": "11/12/2026",
@@ -522,7 +529,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3781
+      "size": 3972
     },
     {
       "path": "app.css",
@@ -530,7 +537,7 @@
     },
     {
       "path": "app.js",
-      "size": 176535
+      "size": 178333
     },
     {
       "path": "auth.js",
@@ -633,5 +640,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6022181
+  "bytes": 6024170
 }

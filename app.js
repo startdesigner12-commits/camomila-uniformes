@@ -150,6 +150,22 @@
     return { left, html: `${lead}. Procure o <b>ADM CADU</b> para acesso vitalício${left >= 0 ? ' após esse período' : ''}.` };
   }
   function trialBanner() { const t = trialInfo(); return t ? `<div class="trial-banner" role="status"><span aria-hidden="true">⏳</span><div>${t.html}</div></div>` : ''; }
+  // Mensagem do dia (1 vez por dia em cada aparelho), definida em app-config.js › dailyCheer
+  const CHEERS = ['Hoje é dia de fazer acontecer! ✨'];
+  function dailyCheer() {
+    const c = (window.APP_CONFIG || {}).dailyCheer, se = window.MM_SESSION || {};
+    const u = String(se.username || '').toLowerCase();
+    if (!c || !c.text || !u) return false;
+    if (Array.isArray(c.to) ? !c.to.map(x => String(x).toLowerCase()).includes(u) : c.to === 'admin' ? se.role !== 'admin' : c.to !== '*') return false;
+    // 1 vez por dia para a pessoa, juntando PC e celular (a marca sincroniza pela nuvem)
+    const d = today(), key = 'cm-cheer-' + u; try { if (localStorage.getItem(key) === d) return false; localStorage.setItem(key, d); } catch (_) {}
+    const name = String(se.fullName || '').split(' ')[0], extra = CHEERS[Number(d.replace(/-/g, '')) % CHEERS.length];
+    const FUN = ['P.S.: lembrando com carinho: o Cadu tem boletos E família pra sustentar 😅💸'];
+    const fun = (window.APP_CONFIG || {}).trialEnd ? FUN[Number(d.replace(/-/g, '')) % FUN.length] : '';
+    const m = modal({ title: '💛 Bom dia' + (name ? ', ' + esc(name) : '') + '!', body: `<div style="text-align:center;padding:8px 0 4px"><div style="font-size:42px;line-height:1">🌼</div><p style="font-size:22px;font-weight:800;letter-spacing:.5px;margin:12px 0 8px">${esc(c.text)}</p><p class="muted" style="font-size:15px;margin:0">${extra}</p>${fun ? `<p style="font-size:14px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#4a3500">${fun}</p>` : ''}</div>`, footer: '<button class="primary" data-x="ok">Bora! 💪</button>' });
+    m.el.querySelector('[data-x=ok]').onclick = () => { m.close(); setTimeout(trialPopup, 300); };
+    return true;
+  }
   function trialPopup() {
     const t = trialInfo(); if (!t) return;
     try { if (sessionStorage.getItem('cm-trial-seen') === today()) return; sessionStorage.setItem('cm-trial-seen', today()); } catch (_) {}
@@ -1482,7 +1498,7 @@
     applyAreaColor(); buildNav();
     let last = 'inicio'; try { last = localStorage.getItem('cm-local-page') || 'inicio'; } catch (_) {}
     go(last);
-    setTimeout(trialPopup, 1200);
+    setTimeout(() => { if (!dailyCheer()) trialPopup(); }, 1200);
     setInterval(() => { if (!document.querySelector('.modal')) window.camomilaRender(); }, 60000);
   });
   document.querySelectorAll('img.logo').forEach(i => { if (!window.CamomilaTheme) i.src = app.logo; }); document.querySelectorAll('#authLogo').forEach(i => { i.src = app.logoPrint || app.logo; });
