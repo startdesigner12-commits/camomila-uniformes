@@ -150,6 +150,20 @@
     catch (error) { console.error(error); status(navigator.onLine === false ? 'Sem internet: salvando no aparelho' : 'Sem conexão com a nuvem: salvando no aparelho', 'warning'); }
   }
   window.mmCloudPendingCount = () => Object.keys(readDirty()).length;
+  // Baixa tudo da nuvem de novo para este aparelho (depois de enviar o que estiver pendente e guardar uma cópia)
+  window.mmForceResync = async () => {
+    if (!ready || !client || !workspace) throw new Error('Sem conexão com a nuvem agora.');
+    await flush();
+    if (Object.keys(readDirty()).length) throw new Error('Ainda há alterações deste aparelho subindo para a nuvem. Tente de novo em alguns segundos.');
+    try { await localBackup(true); } catch (_) {}
+    const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).like('record_key', 'cm-%');
+    if (error) throw error;
+    applyingRemote = true;
+    try { for (const r of data || []) if (isDataKey(r.record_key)) { try { localStorage.setItem(r.record_key, r.record_value); } catch (e) { throw new Error('O espaço do app neste aparelho está cheio (' + (e.name || e.message) + ').'); } } }
+    finally { applyingRemote = false; }
+    rerender(); return (data || []).length;
+  };
+  window.mmLocalUsage = () => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n * 2; };
   window.addEventListener('online', () => { if (ready) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 800); } else if (client && user) hydrate().then(subscribe).catch(e => console.error(e)); });
   window.addEventListener('cm-auth-ready', e => start(e.detail));
 

@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.8",
-  "notes": "Pedidos: ordenar por coluna e numeração sempre em sequência.",
+  "version": "1.16.9",
+  "notes": "Dados e backup: contagem do aparelho e botão para baixar tudo da nuvem.",
   "releases": [
+    {
+      "version": "1.16.9",
+      "date": "14/12/2026",
+      "changes": [
+        "Configurações › Dados e backup mostra quantos pedidos, orçamentos, OS, clientes e pagamentos tem neste aparelho, a versão do app e o espaço usado.",
+        "Novo botão \"🔄 Baixar tudo da nuvem de novo\", para quando um aparelho mostra números diferentes de outro."
+      ]
+    },
     {
       "version": "1.16.8",
       "date": "14/12/2026",
@@ -545,7 +553,7 @@
     },
     {
       "path": "app.js",
-      "size": 181460
+      "size": 182477
     },
     {
       "path": "auth.js",
@@ -553,7 +561,7 @@
     },
     {
       "path": "cloud-sync.js",
-      "size": 17255
+      "size": 18453
     },
     {
       "path": "config.js",
@@ -648,5 +656,5 @@
       "size": 6701
     }
   ],
-  "bytes": 6027441
+  "bytes": 6029656
 }
