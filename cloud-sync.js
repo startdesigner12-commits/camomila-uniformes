@@ -84,7 +84,7 @@
           if (!remote.has(u.record_key)) return u;
           const merged = mergeRecords(remote.get(u.record_key), u.record_value, dirty[u.record_key]);
           if (merged !== u.record_value && rawGet(u.record_key) === u.record_value) { applyingRemote = true; try { localStorage.setItem(u.record_key, merged); } finally { applyingRemote = false; } setTimeout(rerender, 0); }
-          return { ...u, record_value: merged };
+          return { ...u, record_value: window.CamomImgs ? window.CamomImgs.pack(merged) : merged };
         });
       }
     } catch (e) { console.warn('Junção antes de enviar:', e); changes.forEach(([k, v]) => { if (!pending.has(k)) pending.set(k, v); }); clearTimeout(flushTimer); flushTimer = setTimeout(flush, 5000); return; }
@@ -103,7 +103,8 @@
     if (window.__mmStoragePatched) return;
     window.__mmStoragePatched = true;
     const set = localStorage.setItem.bind(localStorage), remove = localStorage.removeItem.bind(localStorage);
-    localStorage.setItem = (key, value) => { const k = String(key), before = rawGet(k); set(key, value); markDirty(k, before, String(value)); queue(k, String(value)); };
+    // Fotos (data:image…) viram referência curta antes de gravar: o espaço do aparelho não enche mais (img-store.js).
+    localStorage.setItem = (key, value) => { const k = String(key); let v = String(value); if (k.startsWith('cm-') && k !== 'cm-local-imgup' && window.CamomImgs) v = window.CamomImgs.pack(v); const before = rawGet(k); set(k, v); markDirty(k, before, v); queue(k, v); };
     localStorage.removeItem = key => { const k = String(key), before = rawGet(k); remove(key); markDirty(k, before, null); queue(k, null); };
   }
   async function hydrate() {
@@ -138,6 +139,7 @@
     const synced = Object.keys(dirty).length;
     writeDirty({});
     ready = true; rerender();
+    window.dispatchEvent(new Event('cm-cloud-ready'));
     status(synced ? `Sincronizado (${synced} alteração(ões) feitas sem internet enviadas)` : 'Sincronizado', 'ready');
     setTimeout(() => autoBackup().catch(e => console.warn('Backup automático:', e)), 4000);
   }
@@ -167,13 +169,18 @@
   async function start(detail) {
     sessionActive = true; patchStorage();
     workspace = detail.workspace;
-    if (detail.local) { status('Modo de teste: dados só neste aparelho', 'warning'); return; }
-    if (detail.offline || !detail.client) { ready = false; status('Sem internet: salvando no aparelho', 'warning'); return; }
+    if (detail.local) { status('Modo de teste: dados só neste aparelho', 'warning'); window.CamomImgs && window.CamomImgs.migrate(); return; }
+    if (detail.offline || !detail.client) { ready = false; window.CamomImgs && window.CamomImgs.migrate(); status('Sem internet: salvando no aparelho', 'warning'); return; }
     client = detail.client; user = detail.user;
     try { await preSyncCopy(); } catch (e) { console.warn('Cópia antes de sincronizar:', e); }
     try { await hydrate(); subscribe(); }
     catch (error) { console.error(error); status(navigator.onLine === false ? 'Sem internet: salvando no aparelho' : 'Sem conexão com a nuvem: salvando no aparelho', 'warning'); }
   }
+  window.mmCloudRaw = {
+    ready: () => !!(ready && client && workspace),
+    put: async (record_key, record_value) => { const { error } = await client.from(TABLE).upsert([{ workspace, record_key, record_value }], { onConflict: 'workspace,record_key' }); if (error) throw error; },
+    get: async keys => { const { data, error } = await client.from(TABLE).select('record_key,record_value').eq('workspace', workspace).in('record_key', keys); if (error) throw error; return data || []; }
+  };
   window.mmCloudPendingCount = () => Object.keys(readDirty()).length;
   // Baixa tudo da nuvem de novo para este aparelho (depois de enviar o que estiver pendente e guardar uma cópia)
   window.mmForceResync = async () => {

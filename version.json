@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.12",
-  "notes": "OS dos setores: a mesma foto não se repete.",
+  "version": "1.16.13",
+  "notes": "Corrigido o erro \"exceeded the quota\": as fotos agora ficam na nuvem e no aparelho, uma vez só.",
   "releases": [
+    {
+      "version": "1.16.13",
+      "date": "15/12/2026",
+      "changes": [
+        "Corrigido o erro \"exceeded the quota\" ao salvar orçamento/pedido: o espaço do aparelho tinha enchido com as fotos da arte",
+        "Cada foto agora é guardada uma vez só, na nuvem e no aparelho (antes era copiada no orçamento, no pedido, na OS e em cada item)",
+        "Ao abrir, o app libera o espaço sozinho, sem perder nenhuma foto"
+      ]
+    },
     {
       "version": "1.16.12",
       "date": "15/12/2026",
@@ -577,7 +586,7 @@
     },
     {
       "path": "app.js",
-      "size": 182477
+      "size": 182636
     },
     {
       "path": "auth.js",
@@ -585,7 +594,7 @@
     },
     {
       "path": "cloud-sync.js",
-      "size": 20837
+      "size": 21755
     },
     {
       "path": "config.js",
@@ -601,7 +610,7 @@
     },
     {
       "path": "index.html",
-      "size": 12318
+      "size": 12355
     },
     {
       "path": "manifest.webmanifest",
@@ -678,6 +687,10 @@
     {
       "path": "magic-palette.js",
       "size": 6701
+    },
+    {
+      "path": "img-store.js",
+      "size": 5243
     }
   ],
   "bytes": 6029656

@@ -19,7 +19,7 @@
     costCats: () => D.costCategories.map((name, i) => ({ id: 'cat-' + (i + 1), name })),
   };
   function get(name) {
-    const raw = localStorage.getItem(K[name]);
+    const raw = window.CamomImgs ? window.CamomImgs.unpack(localStorage.getItem(K[name])) : localStorage.getItem(K[name]);
     if (name === 'settings') { let v = {}; try { v = JSON.parse(raw || '{}') || {}; } catch (_) {} return { ...SETTINGS(), ...v }; }
     if (name === 'company') { let v = {}; try { v = JSON.parse(raw || '{}') || {}; } catch (_) {} return { name: app.name, phone: '', instagram: '', address: '', doc: '', ...v }; }
     if (raw == null) return DEFAULTS[name] ? DEFAULTS[name]() : [];
@@ -207,7 +207,7 @@
     const saveDraft = () => { if (draftOff || !dirty || !form()) return; try { localStorage.setItem(DRAFT(draft), JSON.stringify({ html: snapForm(form()), at: new Date().toISOString() })); } catch (_) { /* sem espaço: segue sem rascunho */ } };
     const clearDraft = () => { draftOff = true; clearTimeout(draftTimer); try { if (draft) localStorage.removeItem(DRAFT(draft)); } catch (_) {} };
     if (draft) {
-      let saved = null; try { saved = JSON.parse(localStorage.getItem(DRAFT(draft)) || 'null'); } catch (_) {}
+      let saved = null; try { saved = JSON.parse((window.CamomImgs ? window.CamomImgs.unpack(localStorage.getItem(DRAFT(draft))) : localStorage.getItem(DRAFT(draft))) || 'null'); } catch (_) {}
       if (saved && saved.html && form()) {
         form().innerHTML = saved.html; dirty = true;
         el.querySelector('.body').insertAdjacentHTML('afterbegin', `<div class="draft-note"><span>📝 <b>Rascunho recuperado</b> · do que você estava preenchendo em ${esc(hhmm(saved.at))}</span><button type="button" class="small" data-draft-discard>Descartar rascunho</button></div>`);
