@@ -411,8 +411,10 @@
     const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     const dm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${MES[Number(m[2]) - 1]}` : ''; };
     const num = String(o.number || 0).padStart(4, '0');
-    const dense = rows.length > 11 ? (rows.length > 17 ? ' dense2' : ' dense') : '';
-    const block = name => `<section class="blk${dense}">
+    // Muitas linhas (10, 15, 20…): a letra diminui sozinha até caber tudo na metade da folha (script "fit" no fim).
+    // Acima de 22 linhas, cada setor ganha a folha inteira.
+    const solo = rows.length > 22;
+    const block = name => `<section class="blk${solo ? ' solo' : ''}">
       <div class="bh"><img src="${logo}" alt=""><div class="bi"><div><span>Pedido</span><b>${dm(o.date)}</b></div><div><span>OS nº</span><b>${num}</b></div>${o.due ? `<div><span>Entrega</span><b>${dm(o.due)}</b></div>` : ''}</div><div class="sec">${esc(name)}</div></div>
       <div class="cl"><span>Cliente</span><b>${esc(client.name || 'Cliente')}</b>${o.contact ? `<em>Contato: ${esc(o.contact)}</em>` : ''}</div>
       <div class="bd${imgs.length ? '' : ' noimg'}"><table><thead><tr><th class="q">QTDE</th><th>MODELO</th><th class="c">COR</th><th class="t">TAMANHO</th></tr></thead><tbody>
@@ -420,7 +422,7 @@
         </tbody><tfoot><tr><td class="q">${total}</td><td colspan="3">peças no total</td></tr></tfoot></table>
         ${imgs.length ? `<div class="art">${imgs.map(src => `<div><img src="${esc(src)}" alt=""></div>`).join('')}</div>` : ''}</div>
       ${o.notes || o.createdBy ? `<div class="ob">${o.notes ? `<b>Obs.:</b> ${esc(o.notes)}` : ''}${o.createdBy ? `<span class="fb">Feito por ${esc(o.createdBy)}</span>` : ''}</div>` : ''}</section>`;
-    const pages = []; for (let i = 0; i < sectors.length; i += 2) pages.push(sectors.slice(i, i + 2));
+    const pages = []; const per = solo ? 1 : 2; for (let i = 0; i < sectors.length; i += per) pages.push(sectors.slice(i, i + per));
     const G = '#4e8a10', Y = '#f5c518';
     const css = `@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}body{font:12px/1.35 Montserrat,Arial,Helvetica,sans-serif;color:#2b2724;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     @media screen{body{background:#e9e4da;padding:18px 0}.pg{margin:0 auto 18px;box-shadow:0 6px 28px rgba(60,45,20,.18)}}
@@ -438,9 +440,16 @@
     tfoot td{border:0;border-top:2px solid ${G};font-weight:800;background:none!important}tfoot .q{font-size:15px;color:${G}}.emp{text-align:center;color:#999}
     .art{width:44mm;display:flex;flex-direction:column;gap:2mm}.art div{flex:1;min-height:0;max-height:38mm;border:1px solid #e8e0d0;border-radius:2mm;display:flex;align-items:center;justify-content:center;padding:1mm;background:#fbf8f1}.art img{max-width:100%;max-height:100%;object-fit:contain}
     .ob{font-size:10.5px;color:#4a443e;border-top:1px dashed #e0d7c6;padding-top:1.5mm;max-height:12mm;overflow:hidden;display:flex;gap:4mm}.ob .fb{margin-left:auto;color:#8a8178;white-space:nowrap}
-    .dense td{padding:1mm 2.5mm;font-size:11.5px}.dense .t{font-size:12.5px}.dense2 td{padding:.5mm 2mm;font-size:10px}.dense2 td small{display:inline;margin-left:4px}.dense2 .t{font-size:11px}`;
+    .blk.solo{height:100%}
+    .f1 td{padding:1.1mm 2.5mm;font-size:12px}.f1 .t{font-size:13px}
+    .f2 td{padding:.8mm 2.2mm;font-size:11px}.f2 .t{font-size:12px}.f2 td small{display:inline;margin-left:4px}.f2 .art{width:36mm}
+    .f3 td{padding:.5mm 2mm;font-size:10px;line-height:1.2}.f3 .t{font-size:11px}.f3 td small{display:inline;margin-left:4px;font-size:8.5px}.f3 .art{width:30mm}.f3 th{padding:1.2mm 2mm}
+    .f4 td{padding:.3mm 1.8mm;font-size:9px;line-height:1.15}.f4 .t{font-size:10px}.f4 td small{display:inline;margin-left:3px;font-size:8px}.f4 .art{width:26mm}.f4 th{padding:1mm 2mm;font-size:9px}.f4 .bh img{height:10mm}.f4 .sec{font-size:18px}
+    .f5 td{padding:.2mm 1.5mm;font-size:8px;line-height:1.1}.f5 .t{font-size:9px}.f5 td small{display:inline;margin-left:3px;font-size:7px}.f5 .art{width:22mm}.f5 th{padding:.8mm 2mm;font-size:8px}.f5 .bh img{height:9mm}.f5 .sec{font-size:16px}.f5 .cl b{font-size:13px}`;
+    // Ajusta o tamanho da letra até a tabela inteira (com o total) caber no bloco. Nada fica cortado.
+    const fit = `<script>(function(){function fit(){document.querySelectorAll('.blk').forEach(function(b){for(var i=1;i<=5;i++)b.classList.remove('f'+i);var t=b.querySelector('table');if(!t)return;var over=function(){var bd=b.querySelector('.bd'),ob=b.querySelector('.ob');return t.getBoundingClientRect().bottom>(ob?ob.getBoundingClientRect().top:b.getBoundingClientRect().bottom-4)+0.5||bd.scrollHeight>bd.clientHeight+1;};for(var l=1;l<=5&&over();l++){if(l>1)b.classList.remove('f'+(l-1));b.classList.add('f'+l);}});}fit();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);window.addEventListener('load',fit);})();<\/script>`;
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>OS ${num} setores</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap"><style>${css}</style></head><body>
-      ${pages.map(pair => `<div class="pg">${pair.map(block).join('')}</div>`).join('')}</body></html>`;
+      ${pages.map(pair => `<div class="pg">${pair.map(block).join('')}</div>`).join('')}${fit}</body></html>`;
     preview(`OS ${num} - setores - ${client.name || 'cliente'}`, html, [opts.edit && { label: '✎ Editar OS', onClick: opts.edit }].filter(Boolean), { pages: '.pg', fileName: `OS ${num} - ${client.name || 'cliente'}` });
   }
 

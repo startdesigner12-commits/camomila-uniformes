@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.10",
-  "notes": "Correção: a tela não zera mais quando outro aparelho atualiza; proteção contra apagar dados em massa.",
+  "version": "1.16.11",
+  "notes": "OS dos setores: cabe tudo, mesmo com 10, 15 ou mais linhas.",
   "releases": [
+    {
+      "version": "1.16.11",
+      "date": "15/12/2026",
+      "changes": [
+        "OS dos setores (Corte, Mesa, Estampa, Costura): nenhuma linha fica mais cortada. Com muitas linhas a letra diminui sozinha até caber tudo, com o total",
+        "Com mais de 22 linhas, cada setor ganha a folha inteira"
+      ]
+    },
     {
       "version": "1.16.10",
       "date": "14/12/2026",
@@ -594,7 +602,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 55324
+      "size": 56998
     },
     {
       "path": "push.js",
