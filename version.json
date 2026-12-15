@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.11",
-  "notes": "OS dos setores: cabe tudo, mesmo com 10, 15 ou mais linhas.",
+  "version": "1.16.12",
+  "notes": "OS dos setores: a mesma foto não se repete.",
   "releases": [
+    {
+      "version": "1.16.12",
+      "date": "15/12/2026",
+      "changes": [
+        "OS dos setores: a mesma foto da arte aparece uma vez só (antes repetia uma vez para cada item do pedido)"
+      ]
+    },
     {
       "version": "1.16.11",
       "date": "15/12/2026",
@@ -602,7 +609,7 @@
     },
     {
       "path": "pdf.js",
-      "size": 56998
+      "size": 57095
     },
     {
       "path": "push.js",

@@ -407,7 +407,7 @@
     const sortSz = obj => Object.entries(obj || {}).filter(([, n]) => Number(n) > 0).sort((a, b) => (ORDER.indexOf(a[0]) + 1 || 99) - (ORDER.indexOf(b[0]) + 1 || 99));
     const rows = []; ps.forEach(p => sortSz(p.sizes).forEach(([k, n]) => rows.push({ n: Number(n), model: p.model || '', sub: [p.fabric, p.details].filter(Boolean).join(' · '), color: p.color || '', size: k })));
     const total = rows.reduce((a, r) => a + r.n, 0);
-    const imgs = ps.flatMap(p => (Array.isArray(p.imgs) && p.imgs.length ? p.imgs : [p.img])).filter(Boolean).slice(0, 4);
+    const imgs = ps.flatMap(p => (Array.isArray(p.imgs) && p.imgs.length ? p.imgs : [p.img])).filter(Boolean).filter((src, i, a) => a.indexOf(src) === i).slice(0, 4); // a mesma foto em vários itens aparece uma vez só
     const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     const dm = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${MES[Number(m[2]) - 1]}` : ''; };
     const num = String(o.number || 0).padStart(4, '0');
