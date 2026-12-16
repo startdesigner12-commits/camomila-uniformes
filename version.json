@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.14",
-  "notes": "Pagamento parcelado (2x a 12x) e OS dos setores com Mesa primeiro.",
+  "version": "1.16.15",
+  "notes": "Clientes repetidos juntados e pedidos por cliente.",
   "releases": [
+    {
+      "version": "1.16.15",
+      "date": "16/12/2026",
+      "changes": [
+        "Clientes repetidos (mesmo telefone) são juntados sozinhos num cadastro só; pedidos, orçamentos, OS e pagamentos vão junto. Os repetidos ficam na Lixeira",
+        "Não cria mais cliente repetido ao salvar orçamento/pedido com \"Novo cliente\" (se o telefone já existe, usa o cadastro que já tem)",
+        "Clientes: botão \"📋 Pedidos\" mostra os pedidos em andamento, os entregues e os orçamentos de cada cliente"
+      ]
+    },
     {
       "version": "1.16.14",
       "date": "16/12/2026",
@@ -594,7 +603,7 @@
     },
     {
       "path": "app.js",
-      "size": 183214
+      "size": 188110
     },
     {
       "path": "auth.js",

@@ -117,6 +117,32 @@
   }
   function unlinkQuote(qid, field) { const q = qid && find('quotes', qid); if (!q) return; if (field === 'orderId') { delete q.orderId; if (q.status === 'aprovado') q.status = 'pendente'; } else delete q.osId; q.updatedAt = new Date().toISOString(); upsert('quotes', q); }
   // Pedidos sempre em sequência 1, 2, 3… (sem buraco): o último número = total de pedidos
+  // Telefone sem máscara e sem +55: "(45) 9995-0009" e "45 99950009" dão o mesmo código. Curto demais = não compara.
+  const phoneKey = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); return d.length >= 8 ? d : ''; };
+  // Junta clientes repetidos (mesmo telefone): fica o cadastro mais antigo; pedidos, orçamentos, OS, pagamentos etc. passam para ele;
+  // os repetidos vão para a Lixeira (dá para desfazer). Sempre escolhe o mesmo cadastro em qualquer aparelho.
+  function mergeDuplicateClients() {
+    const groups = new Map();
+    for (const c of get('clients')) { const k = phoneKey(c.phone); if (k) groups.set(k, (groups.get(k) || []).concat(c)); }
+    const remap = new Map(), keepers = [];
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      list.sort((a, b) => (a.createdAt || '9').localeCompare(b.createdAt || '9') || String(a.id).localeCompare(String(b.id)));
+      const keep = { ...list[0] };
+      for (const d of list.slice(1)) { remap.set(d.id, keep.id); for (const [f, v] of Object.entries(d)) if ((keep[f] === undefined || keep[f] === '' || keep[f] === null) && v !== '' && v != null) keep[f] = v; }
+      keepers.push(keep);
+    }
+    if (!remap.size) return 0;
+    for (const name of Object.keys(K)) {
+      if (name === 'clients' || name === 'trash' || name === 'settings' || name === 'company') continue;
+      const list = get(name); if (!Array.isArray(list)) continue;
+      let changed = false; list.forEach(x => { if (x && remap.has(x.clientId)) { x.clientId = remap.get(x.clientId); changed = true; } });
+      if (changed) put(name, list);
+    }
+    keepers.forEach(k => upsert('clients', k));
+    for (const id of remap.keys()) removeById('clients', id);
+    return remap.size;
+  }
   function compactOrderNumbers() { return ['orders', 'quotes', 'os'].reduce((n, k) => n + compactNumbers(k), 0); }
   function compactNumbers(kind) { // pedidos, orçamentos e OS: sempre 1, 2, 3… sem buraco
     const list = get(kind); if (!list.length) return 0;
@@ -356,7 +382,12 @@
     const sel = m.q('[data-client-select]');
     if (sel.value === '__new') {
       const name = m.q('[data-cn-name]').value.trim(); if (!name) throw new Error('Digite o nome do novo cliente.');
-      const c = upsert('clients', { id: C.uid('cli'), name, phone: maskPhone(m.q('[data-cn-phone]').value), area, city: '', notes: '', createdAt: new Date().toISOString() });
+      const phone = maskPhone(m.q('[data-cn-phone]').value), key = phoneKey(phone);
+      // Mesmo telefone (ou o cliente já criado nesta mesma tela) → usa o cadastro que já existe, não cria outro.
+      const same = (sel.dataset.madeId && find('clients', sel.dataset.madeId)) || (key && get('clients').find(c => phoneKey(c.phone) === key));
+      if (same) { sel.dataset.madeId = same.id; return same.id; }
+      const c = upsert('clients', { id: C.uid('cli'), name, phone, area, city: '', notes: '', createdAt: new Date().toISOString() });
+      sel.dataset.madeId = c.id;
       return c.id;
     }
     if (!sel.value) throw new Error('Escolha o cliente.');
@@ -1068,7 +1099,7 @@
       <div class="toolbar"><input type="search" data-search="clients" placeholder="⌕ Buscar nome, WhatsApp, cidade ou e-mail" value="${esc(ui.search.clients || '')}"></div>
       <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Cidade</th><th>E-mail</th><th>${prod ? 'Pedidos' : 'Serviços'}</th><th class="right">Deve</th><th class="right">Ações</th></tr></thead><tbody>
       ${list.map(c => { const r = rec.get(c.id); return `<tr class="click" data-act="client-open" data-id="${c.id}"><td><b>${esc(c.name)}</b></td><td data-l="WhatsApp" class="nowrap">${esc(c.phone || '—')}</td><td data-l="Cidade">${esc(c.city || '—')}</td><td data-l="E-mail">${c.email ? `<span class="cl-mail">${esc(c.email)}</span>` : '—'}</td><td data-l="${prod ? 'Pedidos' : 'Serviços'}">${count.get(c.id) || 0}</td><td class="right nowrap">${r ? `<b class="owed">${C.brl(r.owed)}</b>` : '—'}</td>
-        <td><div class="qacts">${c.phone ? `<button class="small btn-wa" data-act="client-wa" data-id="${c.id}" title="Abrir conversa no WhatsApp"><svg class="ic-wa" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>WhatsApp</button><button class="small" data-act="client-copy" data-id="${c.id}" title="Copiar o número">Copiar número</button>` : ''}<button class="small" data-act="client-edit" data-id="${c.id}">✎ Editar</button><button class="small btn-del" data-act="client-del" data-id="${c.id}" title="Excluir cliente" aria-label="Excluir cliente"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></td></tr>`; }).join('')}
+        <td><div class="qacts">${c.phone ? `<button class="small btn-wa" data-act="client-wa" data-id="${c.id}" title="Abrir conversa no WhatsApp"><svg class="ic-wa" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>WhatsApp</button><button class="small" data-act="client-copy" data-id="${c.id}" title="Copiar o número">Copiar número</button>` : ''}${prod ? `<button class="small" data-act="client-open" data-id="${c.id}" title="Ver os pedidos deste cliente">📋 Pedidos</button>` : ''}<button class="small" data-act="client-edit" data-id="${c.id}">✎ Editar</button><button class="small btn-del" data-act="client-del" data-id="${c.id}" title="Excluir cliente" aria-label="Excluir cliente"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : '<div class="empty">Nenhum cliente cadastrado.</div>'}</div>`;
   }
   function editClient(id, after) {
@@ -1087,6 +1118,20 @@
       if (await confirmBox('Excluir este cliente?')) { removeById('clients', id); m.close(); render(); }
     };
   }
+  // Aba Clientes › cliente: todos os pedidos dele (em andamento e entregues) e os orçamentos.
+  function clientOrdersHtml(id) {
+    const st = get('stages'), stName = new Map(st.map(x => [x.id, x.name])), pays = get('payments');
+    const ords = get('orders').filter(o => o.clientId === id).sort((a, b) => (Number(b.number) || 0) - (Number(a.number) || 0));
+    const open = ords.filter(o => !C.orderDone(o)), done = ords.filter(o => C.orderDone(o));
+    const row = o => { const total = C.orderTotal(o), stt = C.paymentStatus(total, C.paymentsFor('order', o.id, pays));
+      return `<button class="row click" data-x="open" data-type="order" data-id="${o.id}"><div><b>Pedido #${o.number} · ${C.br(o.date)}</b><small>${C.piecesOf(o.items)} peças · ${esc(stName.get(o.stageId) || (st[0] && st[0].name) || '')}${o.due ? ' · entrega ' + C.br(o.due) : ''}</small><small>${esc((o.items || []).map(i => `${i.qty} ${i.product || i.model || ''}`).join(', '))}</small></div><div class="right"><b>${C.brl(total)}</b><br>${pill(stt)}</div></button>`; };
+    const quotes = get('quotes').filter(q => q.clientId === id).sort((a, b) => (Number(b.number) || 0) - (Number(a.number) || 0));
+    const QST = { pendente: 'Pendente', aprovado: 'Aprovado', recusado: 'Recusado / cancelado' };
+    const qrow = q => `<button class="row click" data-x="open-quote" data-id="${q.id}"><div><b>Orçamento #${q.number} · ${C.br(q.date)}</b><small>${esc(QST[q.status] || q.status || 'Pendente')}</small></div><div class="right"><b>${C.brl(C.itemsTotal(q.items))}</b></div></button>`;
+    return `<h3 class="accent" style="font-size:13px">Pedidos em andamento (${open.length})</h3><div class="list">${open.map(row).join('') || '<div class="empty">Nenhum pedido em andamento.</div>'}</div>
+      <h3 class="accent" style="font-size:13px;margin-top:16px">Pedidos entregues (${done.length})</h3><div class="list">${done.map(row).join('') || '<div class="empty">Nenhum pedido entregue ainda.</div>'}</div>
+      <h3 class="accent" style="font-size:13px;margin-top:16px">Orçamentos (${quotes.length})</h3><div class="list">${quotes.map(qrow).join('') || '<div class="empty">Nenhum orçamento.</div>'}</div>`;
+  }
   function openClient(id) {
     const c = find('clients', id); if (!c) return;
     const prod = ui.area === 'producao', s = areaSt(), accs = C.accounts(s).filter(a => a.clientId === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -1096,13 +1141,14 @@
     const m = modal({ title: c.name, wide: true,
       body: `<div class="grid"><div class="metric"><span>${prod ? 'Total em pedidos' : 'Total mandado'}</span><b>${C.brl(total)}</b></div><div class="metric ok"><span>Já pagou</span><b>${C.brl(paid)}</b></div><div class="metric ${owed > 0 ? 'bad' : ''}"><span>Ainda deve</span><b>${C.brl(owed)}</b></div></div>
         <div class="actions" style="margin:12px 0"><button class="primary" data-x="pay">＋ Registrar pagamento</button>${c.phone ? `<a class="btn" href="${esc(waLink(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${owed > 0 && c.phone ? `<a class="btn" href="${esc(waLink(c.phone, `Olá, ${c.name}! Tudo bem? Passando para lembrar do valor em aberto de ${C.brl(owed)} com a ${get('company').name}. Obrigado!`))}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ''}<button data-x="edit">Editar cadastro</button>${prod ? '<button data-x="order">＋ Pedido</button>' : '<button data-x="job">＋ Serviço</button>'}</div>
-        <h3 class="accent" style="font-size:13px">Histórico</h3><div class="list">${accs.map(a => `<button class="row click" data-x="open" data-type="${a.type}" data-id="${a.id}"><div><b>${esc(a.label)} · ${C.br(a.date)}</b><small>${esc(detail(a))}</small></div><div class="right"><b>${C.brl(a.total)}</b><br>${pill(a.status)}</div></button>`).join('') || '<div class="empty">Nada ainda.</div>'}</div>
+        ${prod ? clientOrdersHtml(id) : `<h3 class="accent" style="font-size:13px">Histórico</h3>`}${prod ? '' : `<div class="list">${accs.map(a => `<button class="row click" data-x="open" data-type="${a.type}" data-id="${a.id}"><div><b>${esc(a.label)} · ${C.br(a.date)}</b><small>${esc(detail(a))}</small></div><div class="right"><b>${C.brl(a.total)}</b><br>${pill(a.status)}</div></button>`).join('') || '<div class="empty">Nada ainda.</div>'}</div>`}
         <h3 class="accent" style="font-size:13px;margin-top:16px">Pagamentos</h3><div class="list">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b><small>${C.br(p.date)} · ${methodLabel(p.method, p.parcels)} · ${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div></div>`).join('') || '<div class="empty">Nenhum pagamento.</div>'}</div>` });
     m.q('[data-x=pay]').onclick = () => { m.close(); openPayment({ clientId: id, area: ui.area, after: () => openClient(id) }); };
     m.q('[data-x=edit]').onclick = () => { m.close(); editClient(id, () => openClient(id)); };
     if (m.q('[data-x=job]')) m.q('[data-x=job]').onclick = () => { m.close(); openJob(); setTimeout(() => preselectClient(id), 0); };
     if (m.q('[data-x=order]')) m.q('[data-x=order]').onclick = () => { m.close(); openOrder(); setTimeout(() => preselectClient(id), 0); };
     m.qa('[data-x=open]').forEach(b => b.onclick = () => { m.close(); b.dataset.type === 'job' ? openJob(b.dataset.id) : openOrder(b.dataset.id); });
+    m.qa('[data-x=open-quote]').forEach(b => b.onclick = () => { m.close(); openQuote(b.dataset.id); });
   }
   function preselectClient(id) { const sel = document.querySelector('.modal:last-child [data-client-select]'); if (sel) { sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); } }
 
@@ -1524,7 +1570,7 @@
     let last = 'inicio'; try { last = localStorage.getItem('cm-local-page') || 'inicio'; } catch (_) {}
     go(last);
     setTimeout(() => { if (!dailyCheer()) trialPopup(); }, 1200);
-    setTimeout(() => { try { if (compactOrderNumbers()) render(); } catch (_) {} }, 6000); // fecha buracos na numeração dos pedidos (depois de sincronizar)
+    setTimeout(() => { try { if (compactOrderNumbers()) render(); } catch (_) {} try { const n = mergeDuplicateClients(); if (n) { toast(`${n} cadastro(s) de cliente repetido(s) juntado(s) (mesmo telefone).`); render(); } } catch (e) { console.warn('Juntar clientes:', e); } }, 6000); // fecha buracos na numeração dos pedidos (depois de sincronizar)
     setInterval(() => { if (!document.querySelector('.modal')) window.camomilaRender(); }, 60000);
   });
   document.querySelectorAll('img.logo').forEach(i => { if (!window.CamomilaTheme) i.src = app.logo; }); document.querySelectorAll('#authLogo').forEach(i => { i.src = app.logoPrint || app.logo; });
