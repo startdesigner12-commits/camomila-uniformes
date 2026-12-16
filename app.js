@@ -183,7 +183,7 @@
   function trialInfo() {
     const end = (window.APP_CONFIG || {}).trialEnd; if (!end) return null;
     const left = C.daysBetween(today(), end);
-    const lead = left > 1 ? `Você tem <b>${left} dias restantes</b> de uso grátis` : left === 1 ? 'Você tem <b>1 dia restante</b> de uso grátis' : left === 0 ? '<b>Hoje é o último dia</b> de uso grátis' : '<b>Seu período de uso grátis terminou</b>';
+    const lead = left >= 1 ? `Você tem <b>${left + 1} dias</b> de uso grátis (contando hoje)` : left === 0 ? '<b>Hoje é o último dia</b> de uso grátis' : '<b>Seu período de uso grátis terminou</b>';
     return { left, html: `${lead}. Procure o <b>ADM CADU</b> para acesso vitalício${left >= 0 ? ' após esse período' : ''}.` };
   }
   function trialBanner() { const t = trialInfo(); return t ? `<div class="trial-banner" role="status"><span aria-hidden="true">⏳</span><div>${t.html}</div></div>` : ''; }
@@ -193,13 +193,14 @@
     const c = (window.APP_CONFIG || {}).dailyCheer, se = window.MM_SESSION || {};
     const u = String(se.username || '').toLowerCase();
     if (!c || !c.text || !u) return false;
+    const dayText = c.days && c.days[today()]; // mensagem especial de um dia (aparece no lugar da frase de sempre)
     if (Array.isArray(c.to) ? !c.to.map(x => String(x).toLowerCase()).includes(u) : c.to === 'admin' ? se.role !== 'admin' : c.to !== '*') return false;
     // 1 vez por dia para a pessoa, juntando PC e celular (a marca sincroniza pela nuvem)
     const d = today(), key = 'cm-cheer-' + u; try { if (localStorage.getItem(key) === d) return false; localStorage.setItem(key, d); } catch (_) {}
     const name = String(se.fullName || '').split(' ')[0], extra = CHEERS[Number(d.replace(/-/g, '')) % CHEERS.length];
-    const FUN = ['P.S.: lembrando com carinho: o Cadu tem boletos E família pra sustentar 😅💸'];
+    const FUN = ['P.S.: o Cadu trabalha até de madrugada pra esse app ficar lindo pra você ☕💻😅'];
     const fun = (window.APP_CONFIG || {}).trialEnd ? FUN[Number(d.replace(/-/g, '')) % FUN.length] : '';
-    const m = modal({ title: '💛 Bom dia' + (name ? ', ' + esc(name) : '') + '!', body: `<div style="text-align:center;padding:8px 0 4px"><div style="font-size:42px;line-height:1">🌼</div><p style="font-size:22px;font-weight:800;letter-spacing:.5px;margin:12px 0 8px">${esc(c.text)}</p><p class="muted" style="font-size:15px;margin:0">${extra}</p>${fun ? `<p style="font-size:14px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#4a3500">${fun}</p>` : ''}</div>`, footer: '<button class="primary" data-x="ok">Bora! 💪</button>' });
+    const m = modal({ title: '💛 Bom dia' + (name ? ', ' + esc(name) : '') + '!', body: `<div style="text-align:center;padding:8px 0 4px"><div style="font-size:42px;line-height:1">🌼</div><p style="font-size:22px;font-weight:800;letter-spacing:.5px;margin:12px 0 8px">${esc(dayText || c.text)}</p><p class="muted" style="font-size:15px;margin:0">${extra}</p>${fun ? `<p style="font-size:14px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#4a3500">${fun}</p>` : ''}</div>`, footer: '<button class="primary" data-x="ok">Bora! 💪</button>' });
     m.el.querySelector('[data-x=ok]').onclick = () => { m.close(); setTimeout(trialPopup, 300); };
     return true;
   }

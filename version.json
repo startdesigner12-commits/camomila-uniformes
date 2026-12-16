@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.15",
-  "notes": "Clientes repetidos juntados e pedidos por cliente.",
+  "version": "1.16.16",
+  "notes": "Uso grátis até sexta, 18/12.",
   "releases": [
+    {
+      "version": "1.16.16",
+      "date": "16/12/2026",
+      "changes": [
+        "Uso grátis estendido até sexta-feira, 18/12",
+        "Aviso de uso grátis conta os dias incluindo hoje"
+      ]
+    },
     {
       "version": "1.16.15",
       "date": "16/12/2026",
@@ -595,7 +603,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 3972
+      "size": 4141
     },
     {
       "path": "app.css",
@@ -603,7 +611,7 @@
     },
     {
       "path": "app.js",
-      "size": 188110
+      "size": 188189
     },
     {
       "path": "auth.js",
