@@ -178,8 +178,8 @@
     const sum = list => fromCents(list.reduce((s, x) => s + cents(x.amount), 0));
     const group = (list, keyFn) => { const m = new Map(); for (const x of list) { const k = keyFn(x); m.set(k, fromCents(cents(m.get(k) || 0) + cents(x.amount))); } return [...m].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value); };
     const income = sum(pays), expense = sum(costs);
-    const methods = ['pix', 'cartao', 'dinheiro'];
-    const byMethod = methods.map(k => ({ key: k, label: { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' }[k], value: sum(pays.filter(p => p.method === k)) }));
+    const methods = ['pix', 'cartao', 'dinheiro', 'parcelado'];
+    const byMethod = methods.map(k => ({ key: k, label: { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro', parcelado: 'Parcelado' }[k], value: sum(pays.filter(p => p.method === k)) }));
     const byOrigin = [{ key: 'order', label: 'Produção própria', value: sum(pays.filter(p => p.refType === 'order')) }, { key: 'job', label: 'Terceirização', value: sum(pays.filter(p => p.refType === 'job')) }];
     const byCategory = group(costs, c => cats.get(c.categoryId) || 'Sem categoria');
     // Produção: peças terceirizadas prontas/entregues e pedidos próprios entregues no período.

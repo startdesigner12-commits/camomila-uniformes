@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.13",
-  "notes": "Corrigido o erro \"exceeded the quota\": as fotos agora ficam na nuvem e no aparelho, uma vez só.",
+  "version": "1.16.14",
+  "notes": "Pagamento parcelado (2x a 12x) e OS dos setores com Mesa primeiro.",
   "releases": [
+    {
+      "version": "1.16.14",
+      "date": "16/12/2026",
+      "changes": [
+        "Nova forma de pagamento: Parcelado, de 2x a 12x (aparece como \"Parcelado 3x\" nos pagamentos e no Financeiro)",
+        "OS dos setores: Mesa vem primeiro, em cima, e Corte embaixo, na mesma folha"
+      ]
+    },
     {
       "version": "1.16.13",
       "date": "15/12/2026",
@@ -586,7 +594,7 @@
     },
     {
       "path": "app.js",
-      "size": 182636
+      "size": 183214
     },
     {
       "path": "auth.js",
@@ -602,7 +610,7 @@
     },
     {
       "path": "core.js",
-      "size": 19502
+      "size": 19539
     },
     {
       "path": "email-recuperar-pin.html",

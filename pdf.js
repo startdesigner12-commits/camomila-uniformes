@@ -402,7 +402,7 @@
   // Sem valores: só quantidade, modelo, cor, tamanho e a foto da arte.
   function osSectors(o, ctx, opts = {}) {
     const client = ctx.client || {}, ps = o.pieces || [], logo = esc(abs(app.logoPrint || app.logo));
-    const sectors = (opts.sectors && opts.sectors.length ? opts.sectors : ['Corte', 'Mesa', 'Estampa', 'Costura']);
+    const sectors = (opts.sectors && opts.sectors.length ? opts.sectors : ['Mesa', 'Corte', 'Estampa', 'Costura']);
     const ORDER = ['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', '2', '4', '6', '8', '10', '12', '14', '16'];
     const sortSz = obj => Object.entries(obj || {}).filter(([, n]) => Number(n) > 0).sort((a, b) => (ORDER.indexOf(a[0]) + 1 || 99) - (ORDER.indexOf(b[0]) + 1 || 99));
     const rows = []; ps.forEach(p => sortSz(p.sizes).forEach(([k, n]) => rows.push({ n: Number(n), model: p.model || '', sub: [p.fabric, p.details].filter(Boolean).join(' · '), color: p.color || '', size: k })));

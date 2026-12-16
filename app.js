@@ -887,7 +887,7 @@
     const pays = existing ? C.paymentsFor('order', o.id, get('payments')) : [];
     const total = C.orderTotal(o), paid = C.paidSum(pays);
     const payBox = existing ? `<h3>Pagamento</h3><div class="wide"><div class="total"><span>Pago ${C.brl(paid)} de ${C.brl(total)} ${pill(C.paymentStatus(total, pays))}</span><b>Falta ${C.brl(Math.max(0, total - paid))}</b></div>
-        <div class="list" style="margin-top:8px">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b> <small>${C.br(p.date)} · ${methodLabel(p.method)}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div><button type="button" class="small danger" data-x="pay-del" data-id="${p.id}">✕</button></div>`).join('')}</div>
+        <div class="list" style="margin-top:8px">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b> <small>${C.br(p.date)} · ${methodLabel(p.method, p.parcels)}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div><button type="button" class="small danger" data-x="pay-del" data-id="${p.id}">✕</button></div>`).join('')}</div>
         <div class="actions" style="margin-top:8px"><button type="button" class="small primary" data-x="pay">＋ Registrar pagamento</button></div></div>`
       : `<h3>Entrada (opcional)</h3><label>Valor da entrada<input data-f="entry" inputmode="decimal" placeholder="0,00"></label><label>Forma<select data-f="entryMethod">${methodOptions()}</select></label>`;
     const m = modal({ title: existing ? `Pedido #${o.number}${o.createdBy ? ' · feito por ' + o.createdBy : ''}` : 'Novo pedido', wide: true, draft: 'pedido-' + (existing ? o.id : 'novo'), reopen: () => openOrder(id),
@@ -921,10 +921,12 @@
   }
 
   // ======================= Pagamentos =======================
-  const METHODS = [['pix', 'Pix'], ['cartao', 'Cartão'], ['dinheiro', 'Dinheiro']];
-  const methodLabel = k => (METHODS.find(m => m[0] === k) || [, k || '—'])[1];
-  const methodOptions = (sel = 'pix') => METHODS.map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join('');
-  function addPayments(list) { const all = get('payments'); list.forEach(p => all.unshift({ id: C.uid('pag'), createdAt: new Date().toISOString(), ...p, amount: C.round2(p.amount) })); put('payments', all); }
+  const METHODS = [['pix', 'Pix'], ['cartao', 'Cartão'], ['dinheiro', 'Dinheiro'], ['parcelado', 'Parcelado']];
+  // Parcelado: escolhe 2x a 12x na mesma lista (valor "parcelado:3"); fica guardado como method 'parcelado' + parcels 3.
+  const methodLabel = (k, n) => k === 'parcelado' ? `Parcelado${n ? ' ' + n + 'x' : ''}` : (METHODS.find(m => m[0] === k) || [, k || '—'])[1];
+  const methodOptions = (sel = 'pix') => METHODS.filter(m => m[0] !== 'parcelado').map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join('')
+    + `<optgroup label="Parcelado">${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => `<option value="parcelado:${n}">Parcelado ${n}x</option>`).join('')}</optgroup>`;
+  function addPayments(list) { const all = get('payments'); list.forEach(p => { const m = /^parcelado:(\d+)$/.exec(p.method || ''); if (m) p = { ...p, method: 'parcelado', parcels: Number(m[1]) }; all.unshift({ id: C.uid('pag'), createdAt: new Date().toISOString(), ...p, amount: C.round2(p.amount) }); }); put('payments', all); }
 
   function openPayment({ clientId = '', refType = '', refId = '', after, area } = {}) {
     area = area || (refType === 'job' ? 'terceirizacao' : refType === 'order' ? 'producao' : ui.area);
@@ -1010,7 +1012,7 @@
     const pays = existing ? C.paymentsFor('job', j.id, get('payments')) : [];
     const total = C.jobTotal(j), paid = C.paidSum(pays);
     const payBox = existing ? `<h3>Pagamento</h3><div class="wide"><div class="total"><span>Pago ${C.brl(paid)} de ${C.brl(total)} ${pill(C.paymentStatus(total, pays))}</span><b>Falta ${C.brl(Math.max(0, total - paid))}</b></div>
-        <div class="list" style="margin-top:8px">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b> <small>${C.br(p.date)} · ${methodLabel(p.method)}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div><button type="button" class="small danger" data-x="pay-del" data-id="${p.id}">✕</button></div>`).join('')}</div>
+        <div class="list" style="margin-top:8px">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b> <small>${C.br(p.date)} · ${methodLabel(p.method, p.parcels)}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div><button type="button" class="small danger" data-x="pay-del" data-id="${p.id}">✕</button></div>`).join('')}</div>
         <div class="actions" style="margin-top:8px"><button type="button" class="small primary" data-x="pay">＋ Registrar pagamento</button></div></div>`
       : `<h3>Pagamento agora (opcional)</h3><label>Situação<select data-f="payNow"><option value="sem">Sem pagamento</option><option value="entrada">Entrada</option><option value="total">Pago total</option></select></label><label>Forma<select data-f="payMethod">${methodOptions()}</select></label><label class="wide hidden" data-entry>Valor da entrada<input data-f="entry" inputmode="decimal" placeholder="0,00"></label>`;
     const m = modal({ title: existing ? `Terceirização #${j.number}` : 'Lançar serviço terceirizado', wide: true,
@@ -1095,7 +1097,7 @@
       body: `<div class="grid"><div class="metric"><span>${prod ? 'Total em pedidos' : 'Total mandado'}</span><b>${C.brl(total)}</b></div><div class="metric ok"><span>Já pagou</span><b>${C.brl(paid)}</b></div><div class="metric ${owed > 0 ? 'bad' : ''}"><span>Ainda deve</span><b>${C.brl(owed)}</b></div></div>
         <div class="actions" style="margin:12px 0"><button class="primary" data-x="pay">＋ Registrar pagamento</button>${c.phone ? `<a class="btn" href="${esc(waLink(c.phone))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${owed > 0 && c.phone ? `<a class="btn" href="${esc(waLink(c.phone, `Olá, ${c.name}! Tudo bem? Passando para lembrar do valor em aberto de ${C.brl(owed)} com a ${get('company').name}. Obrigado!`))}" target="_blank" rel="noopener">Cobrar no WhatsApp</a>` : ''}<button data-x="edit">Editar cadastro</button>${prod ? '<button data-x="order">＋ Pedido</button>' : '<button data-x="job">＋ Serviço</button>'}</div>
         <h3 class="accent" style="font-size:13px">Histórico</h3><div class="list">${accs.map(a => `<button class="row click" data-x="open" data-type="${a.type}" data-id="${a.id}"><div><b>${esc(a.label)} · ${C.br(a.date)}</b><small>${esc(detail(a))}</small></div><div class="right"><b>${C.brl(a.total)}</b><br>${pill(a.status)}</div></button>`).join('') || '<div class="empty">Nada ainda.</div>'}</div>
-        <h3 class="accent" style="font-size:13px;margin-top:16px">Pagamentos</h3><div class="list">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b><small>${C.br(p.date)} · ${methodLabel(p.method)} · ${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div></div>`).join('') || '<div class="empty">Nenhum pagamento.</div>'}</div>` });
+        <h3 class="accent" style="font-size:13px;margin-top:16px">Pagamentos</h3><div class="list">${pays.map(p => `<div class="row"><div><b>${C.brl(p.amount)}</b><small>${C.br(p.date)} · ${methodLabel(p.method, p.parcels)} · ${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}${p.kind === 'entrada' ? ' · entrada' : ''}</small></div></div>`).join('') || '<div class="empty">Nenhum pagamento.</div>'}</div>` });
     m.q('[data-x=pay]').onclick = () => { m.close(); openPayment({ clientId: id, area: ui.area, after: () => openClient(id) }); };
     m.q('[data-x=edit]').onclick = () => { m.close(); editClient(id, () => openClient(id)); };
     if (m.q('[data-x=job]')) m.q('[data-x=job]').onclick = () => { m.close(); openJob(); setTimeout(() => preselectClient(id), 0); };
@@ -1160,7 +1162,7 @@
     const pays = rep.payments.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     body.innerHTML = `${monthNav(monthLabel(ym))}<div class="grid"><div class="metric ok"><span>Entrou</span><b>${C.brl(rep.income)}</b></div>${rep.byMethod.map(x => `<div class="metric"><span>${x.label}</span><b>${C.brl(x.value)}</b></div>`).join('')}</div>
       <div class="card" style="margin-top:14px"><h2>Entradas do mês</h2><div class="table-wrap"><table class="table responsive"><thead><tr><th>Data</th><th>Cliente</th><th>${prod ? 'Pedido' : 'Serviço'}</th><th>Forma</th><th class="right">Valor</th><th></th></tr></thead><tbody>
-      ${pays.map(p => `<tr><td>${C.br(p.date)}</td><td><b>${esc(clientName(p.clientId))}</b></td><td data-l="${prod ? 'Pedido' : 'Serviço'}"><a href="#" data-act="${p.refType === 'order' ? 'order-open' : 'job-open'}" data-id="${p.refId}" class="accent">${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}</a>${p.kind === 'entrada' ? ' · entrada' : ''}</td><td data-l="Forma">${methodLabel(p.method)}</td><td class="right nowrap"><b>${C.brl(p.amount)}</b></td><td><button class="small danger" data-act="pay-del" data-id="${p.id}" aria-label="Apagar">✕</button></td></tr>`).join('')}
+      ${pays.map(p => `<tr><td>${C.br(p.date)}</td><td><b>${esc(clientName(p.clientId))}</b></td><td data-l="${prod ? 'Pedido' : 'Serviço'}"><a href="#" data-act="${p.refType === 'order' ? 'order-open' : 'job-open'}" data-id="${p.refId}" class="accent">${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}</a>${p.kind === 'entrada' ? ' · entrada' : ''}</td><td data-l="Forma">${methodLabel(p.method, p.parcels)}</td><td class="right nowrap"><b>${C.brl(p.amount)}</b></td><td><button class="small danger" data-act="pay-del" data-id="${p.id}" aria-label="Apagar">✕</button></td></tr>`).join('')}
       </tbody></table></div>${pays.length ? '' : '<div class="empty">Nenhuma entrada neste mês.</div>'}</div>`;
   }
 
