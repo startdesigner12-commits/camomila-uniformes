@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.20",
-  "notes": "Quadro de produção: guias ao arrastar.",
+  "version": "1.16.21",
+  "notes": "Quadro de produção: as guias não somem mais no meio do arrasto.",
   "releases": [
+    {
+      "version": "1.16.21",
+      "date": "17/12/2026",
+      "changes": [
+        "Quadro de produção: as linhas-guia não somem mais depois de alguns segundos arrastando (a tela esperava a sincronização e se redesenhava no meio do arrasto)"
+      ]
+    },
     {
       "version": "1.16.20",
       "date": "17/12/2026",
@@ -642,7 +649,7 @@
     },
     {
       "path": "app.js",
-      "size": 190688
+      "size": 191104
     },
     {
       "path": "auth.js",

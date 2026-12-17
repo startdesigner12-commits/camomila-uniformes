@@ -315,6 +315,7 @@
   }
 
   function render() {
+    if (boardDnD && boardDnD.dragId) { if (Date.now() - boardDnD.last < 15000) { boardDnD.pending = true; return; } boardDnD.dragId = null; } // não redesenha no meio do arrasto (as guias sumiam); trava de segurança de 15 s
     applyAreaColor();
     const t = today();
     $('sideToday').textContent = new Date(t + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
@@ -539,13 +540,14 @@
     const hay = [c.name, c.contact, o.title, o.notes, '#' + o.number, o.number, ...(o.items || []).flatMap(i => [i.product, i.model, i.color, i.size])].join(' ');
     return norm(q).split(/\s+/).filter(Boolean).every(w => norm(hay).includes(w));
   }
-  const boardDnD = { el: null, on: false, cols: () => [...(boardDnD.el ? boardDnD.el.querySelectorAll('.col') : [])],
+  var boardDnD = { el: null, on: false, dragId: null, pending: false, last: 0,
+    end() { const b = boardDnD.el && boardDnD.el.querySelector('.board'); b && b.classList.remove('dnd'); boardDnD.mark(null); boardDnD.dragId = null; if (boardDnD.pending) { boardDnD.pending = false; setTimeout(render, 0); } }, cols: () => [...(boardDnD.el ? boardDnD.el.querySelectorAll('.col') : [])],
     colAt(x) { return boardDnD.cols().find(c => { const r = c.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8; }); },
     mark(c) { boardDnD.cols().forEach(k => k.classList.toggle('over', k === c)); } };
   function installBoardDnD() { // uma vez só, para a tela inteira
     if (boardDnD.on) return; boardDnD.on = true;
-    document.addEventListener('dragover', e => { const el = boardDnD.el; if (!el || !el.isConnected || !el.querySelector('.kcard.dragging')) return; const c = boardDnD.colAt(e.clientX); if (c) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } boardDnD.mark(c); });
-    document.addEventListener('drop', e => { const el = boardDnD.el; if (!el || !el.isConnected) return; const id = e.dataTransfer.getData('text/plain'); const c = boardDnD.colAt(e.clientX); boardDnD.mark(null); const b = el.querySelector('.board'); b && b.classList.remove('dnd'); if (id && c) { e.preventDefault(); setOrderStage(id, c.dataset.stage); } });
+    document.addEventListener('dragover', e => { const el = boardDnD.el; if (!el || !el.isConnected || !boardDnD.dragId) return; boardDnD.last = Date.now(); const c = boardDnD.colAt(e.clientX); if (c) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } boardDnD.mark(c); });
+    document.addEventListener('drop', e => { const el = boardDnD.el; if (!el || !el.isConnected) return; const id = boardDnD.dragId || e.dataTransfer.getData('text/plain'); const c = boardDnD.colAt(e.clientX); const wasDrag = !!boardDnD.dragId; boardDnD.pending = false; boardDnD.end(); if (wasDrag && id && c) { e.preventDefault(); setOrderStage(id, c.dataset.stage); } });
   }
   function renderBoard(el) {
     const stages = get('stages'), orders = get('orders'), t = today();
@@ -561,13 +563,12 @@
         return `<div class="col" style="border:2px solid ${bc};--bc:${bc}" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div>${byLine(o)}<div class="kacts"><button class="small" data-act="order-open" data-id="${o.id}">✎ Editar</button><button class="small danger" data-act="order-del" data-id="${o.id}">Excluir</button></div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
       }).join('')}</div>`;
     el.querySelectorAll('.kcard').forEach(card => {
-      card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.order); card.classList.add('dragging'); const b = el.querySelector('.board'); setTimeout(() => b && b.classList.add('dnd'), 0); });
-      card.addEventListener('dragend', () => { card.classList.remove('dragging'); const b = el.querySelector('.board'); b && b.classList.remove('dnd'); });
+      card.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', card.dataset.order); boardDnD.dragId = card.dataset.order; boardDnD.last = Date.now(); card.classList.add('dragging'); const b = el.querySelector('.board'); setTimeout(() => b && b.classList.add('dnd'), 0); });
+      card.addEventListener('dragend', () => { card.classList.remove('dragging'); boardDnD.end(); });
       card.querySelector('select').addEventListener('click', e => e.stopPropagation());
     });
     // Solta em qualquer altura: a coluna é escolhida pela posição para o lado (não precisa subir o cartão até o topo da coluna).
     boardDnD.el = el; installBoardDnD();
-    el.querySelectorAll('.kcard').forEach(card => card.addEventListener('dragend', () => boardDnD.mark(null)));
   }
   function setOrderStage(id, stageId) {
     const o = find('orders', id); if (!o) return;
