@@ -1,8 +1,17 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.16",
-  "notes": "Uso grátis até sexta, 18/12.",
+  "version": "1.16.17",
+  "notes": "Pesquisa no Quadro de produção e no Financeiro.",
   "releases": [
+    {
+      "version": "1.16.17",
+      "date": "17/12/2026",
+      "changes": [
+        "Quadro de produção: campo \"Pesquisar\" por nome do cliente, nº do pedido ou produto (acha também os entregues antigos)",
+        "Financeiro: pesquisa nas entradas do mês (cliente, nº do pedido ou forma de pagamento)",
+        "Pesquisa de pedidos ignora acento e maiúscula e aceita várias palavras (ex.: \"tres rios\")"
+      ]
+    },
     {
       "version": "1.16.16",
       "date": "16/12/2026",
@@ -611,7 +620,7 @@
     },
     {
       "path": "app.js",
-      "size": 188189
+      "size": 189551
     },
     {
       "path": "auth.js",

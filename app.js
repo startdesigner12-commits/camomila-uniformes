@@ -533,14 +533,21 @@
     if (/inici|novo|aberto/.test(n)) return '#e53935';
     return ['#e53935', '#1e88e5', '#f5c518', '#3f9a3a'][i] || 'var(--line)';
   }
+  const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function orderMatch(o, q) {
+    if (!q) return true; const c = find('clients', o.clientId) || {};
+    const hay = [c.name, c.contact, o.title, o.notes, '#' + o.number, o.number, ...(o.items || []).flatMap(i => [i.product, i.model, i.color, i.size])].join(' ');
+    return norm(q).split(/\s+/).filter(Boolean).every(w => norm(hay).includes(w));
+  }
   function renderBoard(el) {
     const stages = get('stages'), orders = get('orders'), t = today();
     const firstId = stages[0] && stages[0].id, stageOf = o => stages.some(s => s.id === o.stageId) ? o.stageId : firstId;
     const inProd = orders.filter(o => !C.orderDone(o)).reduce((a, o) => a + C.piecesOf(o.items), 0);
     const recentDone = o => !C.orderDone(o) || (o.deliveredAt && C.daysBetween(o.deliveredAt, t) <= 15);
-    el.innerHTML = `<div class="notice" style="margin-bottom:12px"><b>${inProd} peças</b> em produção agora. Arraste o cartão para mudar de etapa (no celular, use a caixinha do cartão).</div>
+    const q = ui.search.orders || '';
+    el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Pesquisar cliente, nº do pedido ou produto" value="${esc(q)}"></div>${q ? `<div class="notice" style="margin-bottom:12px">Mostrando os pedidos que combinam com "<b>${esc(q)}</b>" (inclusive entregues antigos). Apague a pesquisa para ver todos.</div>` : ''}<div class="notice" style="margin-bottom:12px"><b>${inProd} peças</b> em produção agora. Arraste o cartão para mudar de etapa (no celular, use a caixinha do cartão).</div>
       <div class="board">${stages.map((s, i) => {
-        const list = orders.filter(o => stageOf(o) === s.id && (ui.ordPeriod && ui.ordPeriod !== 'todos' ? inPeriod(o) : recentDone(o))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+        const list = orders.filter(o => stageOf(o) === s.id && (ui.ordPeriod && ui.ordPeriod !== 'todos' ? inPeriod(o) : (q || recentDone(o))) && orderMatch(o, q)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
         const pcs = list.reduce((a, o) => a + C.piecesOf(o.items), 0);
         const bc = stageColor(s, i);
         return `<div class="col" style="border:2px solid ${bc}" data-stage="${s.id}"><div class="col-head"><span>${esc(s.name)}</span><span class="n">${pcs} pç · ${list.length}</span></div><div class="cards">${list.map(o => `<div class="kcard" style="border:2px solid ${bc}" draggable="true" data-order="${o.id}" data-act="order-open" data-id="${o.id}" tabindex="0"><h3>${esc(clientName(o.clientId))}</h3><div class="muted" style="font-size:12px">#${o.number} · ${esc((o.items || []).map(it => it.qty + ' ' + it.product).join(', ')).slice(0, 90)}</div><div class="meta"><span>${C.piecesOf(o.items)} peças</span>${dueTag(o.due, C.orderDone(o))}</div>${byLine(o)}<div class="kacts"><button class="small" data-act="order-open" data-id="${o.id}">✎ Editar</button><button class="small danger" data-act="order-del" data-id="${o.id}">Excluir</button></div><select data-change="order-stage" data-id="${o.id}" aria-label="Etapa">${stages.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>`).join('') || '<div class="empty" style="font-size:12px">—</div>'}</div>${i === stages.length - 1 ? '<div class="hint" style="margin-top:6px">Entregues aparecem aqui por 15 dias.</div>' : ''}</div>`;
@@ -569,7 +576,7 @@
     const q = (ui.search.orders || '').toLowerCase(), f = ui.search.ordersFilter || 'abertos';
     const s = state(), stages = new Map(s.stages.map(x => [x.id, x.name])), pays = s.payments;
     let list = s.orders.filter(o => inPeriod(o) && (f === 'todos' || (f === 'abertos' ? !C.orderDone(o) : C.orderDone(o))));
-    if (q) list = list.filter(o => (clientName(o.clientId) + ' ' + o.number + ' ' + (o.items || []).map(i => i.product).join(' ')).toLowerCase().includes(q));
+    if (q) list = list.filter(o => orderMatch(o, q));
     // ordenar: clique no título da coluna (de novo inverte) ou escolha em "Ordenar por"; o app lembra a escolha
     let so = { k: 'num', dir: 1 }; try { so = JSON.parse(localStorage.getItem('cm-local-ordsort')) || so; } catch (_) {}
     const stIdx = new Map(s.stages.map((x, i) => [x.id, i])), coll = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true });
@@ -578,7 +585,7 @@
     list.sort((a, b) => { const x = kf(a), y = kf(b); const r = typeof x === 'string' ? coll.compare(x, y) : x - y; return (r || (Number(a.number) - Number(b.number))) * so.dir; });
     const th = (k, label, cls = '') => `<th class="sortable ${cls} ${so.k === k ? 'on' : ''}" data-act="ord-sort" data-k="${k}" title="Ordenar">${label}${so.k === k ? (so.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
     const sortSel = `<select data-ordsort title="Ordenar por">${[['num', 'Nº do pedido'], ['cli', 'Cliente (A–Z)'], ['stage', 'Etapa'], ['due', 'Prazo'], ['pcs', 'Peças'], ['total', 'Total'], ['pay', 'Pagamento']].map(([k, l]) => `<option value="${k}" ${so.k === k ? 'selected' : ''}>Ordenar: ${l}</option>`).join('')}</select>`;
-    el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Buscar cliente, número ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select>${sortSel}</div>
+    el.innerHTML = `<div class="toolbar"><input type="search" data-search="orders" placeholder="⌕ Pesquisar cliente, nº do pedido ou produto" value="${esc(ui.search.orders || '')}"><select data-search="ordersFilter"><option value="abertos">Em aberto</option><option value="entregues">Entregues</option><option value="todos">Todos</option></select>${sortSel}</div>
       <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr>${th('num', '#')}${th('cli', 'Cliente')}${th('pcs', 'Peças')}${th('due', 'Prazo')}${th('stage', 'Etapa')}${th('total', 'Total', 'right')}${th('pay', 'Pagamento')}</tr></thead><tbody>
       ${list.map(o => { const total = C.orderTotal(o), st = C.paymentStatus(total, C.paymentsFor('order', o.id, pays)); return `<tr class="click" data-act="order-open" data-id="${o.id}"><td>#${o.number}</td><td><b>${esc(clientName(o.clientId))}</b>${byLine(o)}</td><td data-l="Peças">${C.piecesOf(o.items)}</td><td>${dueTag(o.due, C.orderDone(o))}</td><td data-l="Etapa">${esc(stages.get(o.stageId) || s.stages[0]?.name || '')}</td><td class="right nowrap">${C.brl(total)}</td><td>${pill(st)}</td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : '<div class="empty">Nenhum pedido aqui.</div>'}</div>`;
@@ -1206,11 +1213,12 @@
       return;
     }
     const ym = ui.month || monthOf(today()), { from, to } = C.period('month', ym + '-01'), rep = C.report(s, from, to);
-    const pays = rep.payments.slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const fq = ui.search.finance || '';
+    const pays = rep.payments.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter(p => { if (!fq) return true; const ref = find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}; const hay = norm([clientName(p.clientId), '#' + ref.number, ref.number, methodLabel(p.method, p.parcels), p.notes, ...(ref.items || []).map(i => i.product)].join(' ')); return norm(fq).split(/\s+/).filter(Boolean).every(w => hay.includes(w)); });
     body.innerHTML = `${monthNav(monthLabel(ym))}<div class="grid"><div class="metric ok"><span>Entrou</span><b>${C.brl(rep.income)}</b></div>${rep.byMethod.map(x => `<div class="metric"><span>${x.label}</span><b>${C.brl(x.value)}</b></div>`).join('')}</div>
-      <div class="card" style="margin-top:14px"><h2>Entradas do mês</h2><div class="table-wrap"><table class="table responsive"><thead><tr><th>Data</th><th>Cliente</th><th>${prod ? 'Pedido' : 'Serviço'}</th><th>Forma</th><th class="right">Valor</th><th></th></tr></thead><tbody>
+      <div class="card" style="margin-top:14px"><h2>Entradas do mês</h2><div class="toolbar"><input type="search" data-search="finance" placeholder="⌕ Pesquisar cliente, nº do pedido ou forma de pagamento" value="${esc(fq)}"></div><div class="table-wrap"><table class="table responsive"><thead><tr><th>Data</th><th>Cliente</th><th>${prod ? 'Pedido' : 'Serviço'}</th><th>Forma</th><th class="right">Valor</th><th></th></tr></thead><tbody>
       ${pays.map(p => `<tr><td>${C.br(p.date)}</td><td><b>${esc(clientName(p.clientId))}</b></td><td data-l="${prod ? 'Pedido' : 'Serviço'}"><a href="#" data-act="${p.refType === 'order' ? 'order-open' : 'job-open'}" data-id="${p.refId}" class="accent">${p.refType === 'order' ? 'Pedido' : 'Serviço'} #${(find(p.refType === 'order' ? 'orders' : 'jobs', p.refId) || {}).number || '?'}</a>${p.kind === 'entrada' ? ' · entrada' : ''}</td><td data-l="Forma">${methodLabel(p.method, p.parcels)}</td><td class="right nowrap"><b>${C.brl(p.amount)}</b></td><td><button class="small danger" data-act="pay-del" data-id="${p.id}" aria-label="Apagar">✕</button></td></tr>`).join('')}
-      </tbody></table></div>${pays.length ? '' : '<div class="empty">Nenhuma entrada neste mês.</div>'}</div>`;
+      </tbody></table></div>${pays.length ? '' : `<div class="empty">${fq ? 'Nada encontrado nesta pesquisa.' : 'Nenhuma entrada neste mês.'}</div>`}</div>`;
   }
 
   // ======================= Relatórios =======================
