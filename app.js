@@ -539,6 +539,14 @@
     const hay = [c.name, c.contact, o.title, o.notes, '#' + o.number, o.number, ...(o.items || []).flatMap(i => [i.product, i.model, i.color, i.size])].join(' ');
     return norm(q).split(/\s+/).filter(Boolean).every(w => norm(hay).includes(w));
   }
+  const boardDnD = { el: null, on: false, cols: () => [...(boardDnD.el ? boardDnD.el.querySelectorAll('.col') : [])],
+    colAt(x) { return boardDnD.cols().find(c => { const r = c.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8; }); },
+    mark(c) { boardDnD.cols().forEach(k => k.classList.toggle('over', k === c)); } };
+  function installBoardDnD() { // uma vez só, para a tela inteira
+    if (boardDnD.on) return; boardDnD.on = true;
+    document.addEventListener('dragover', e => { const el = boardDnD.el; if (!el || !el.isConnected || !el.querySelector('.kcard.dragging')) return; const c = boardDnD.colAt(e.clientX); if (c) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } boardDnD.mark(c); });
+    document.addEventListener('drop', e => { const el = boardDnD.el; if (!el || !el.isConnected) return; const id = e.dataTransfer.getData('text/plain'); const c = boardDnD.colAt(e.clientX); boardDnD.mark(null); if (id && c) { e.preventDefault(); setOrderStage(id, c.dataset.stage); } });
+  }
   function renderBoard(el) {
     const stages = get('stages'), orders = get('orders'), t = today();
     const firstId = stages[0] && stages[0].id, stageOf = o => stages.some(s => s.id === o.stageId) ? o.stageId : firstId;
@@ -557,11 +565,9 @@
       card.addEventListener('dragend', () => card.classList.remove('dragging'));
       card.querySelector('select').addEventListener('click', e => e.stopPropagation());
     });
-    el.querySelectorAll('.col').forEach(col => {
-      col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
-      col.addEventListener('dragleave', () => col.classList.remove('over'));
-      col.addEventListener('drop', e => { e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) setOrderStage(id, col.dataset.stage); });
-    });
+    // Solta em qualquer altura: a coluna é escolhida pela posição para o lado (não precisa subir o cartão até o topo da coluna).
+    boardDnD.el = el; installBoardDnD();
+    el.querySelectorAll('.kcard').forEach(card => card.addEventListener('dragend', () => boardDnD.mark(null)));
   }
   function setOrderStage(id, stageId) {
     const o = find('orders', id); if (!o) return;

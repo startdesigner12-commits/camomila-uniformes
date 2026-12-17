@@ -1,8 +1,16 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.17",
-  "notes": "Pesquisa no Quadro de produção e no Financeiro.",
+  "version": "1.16.18",
+  "notes": "Quadro de produção: arraste o cartão para o lado em qualquer altura.",
   "releases": [
+    {
+      "version": "1.16.18",
+      "date": "17/12/2026",
+      "changes": [
+        "Quadro de produção: o cartão pode ser solto em qualquer altura; o app escolhe a coluna pela posição para o lado (não precisa mais levar o cartão até o topo)",
+        "As colunas do quadro ficam todas da mesma altura"
+      ]
+    },
     {
       "version": "1.16.17",
       "date": "17/12/2026",
@@ -616,11 +624,11 @@
     },
     {
       "path": "app.css",
-      "size": 48460
+      "size": 48462
     },
     {
       "path": "app.js",
-      "size": 189551
+      "size": 190444
     },
     {
       "path": "auth.js",
