@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.19",
-  "notes": "Quadro de produção: colunas no tamanho normal.",
+  "version": "1.16.20",
+  "notes": "Quadro de produção: guias ao arrastar.",
   "releases": [
+    {
+      "version": "1.16.20",
+      "date": "17/12/2026",
+      "changes": [
+        "Quadro de produção: ao arrastar um cartão aparecem linhas tracejadas suaves em todas as colunas, até lá embaixo; a coluna onde ele vai cair fica levemente destacada. Ao soltar, tudo volta ao normal"
+      ]
+    },
     {
       "version": "1.16.19",
       "date": "17/12/2026",
@@ -631,11 +638,11 @@
     },
     {
       "path": "app.css",
-      "size": 48460
+      "size": 48949
     },
     {
       "path": "app.js",
-      "size": 190444
+      "size": 190688
     },
     {
       "path": "auth.js",
