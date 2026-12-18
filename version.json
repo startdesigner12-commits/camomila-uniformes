@@ -1,8 +1,18 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.21",
-  "notes": "Quadro de produção: as guias não somem mais no meio do arrasto.",
+  "version": "1.16.22",
+  "notes": "Botão de excluir direto em orçamentos, OS e clientes.",
   "releases": [
+    {
+      "version": "1.16.22",
+      "date": "18/12/2026",
+      "changes": [
+        "Orçamentos: botão vermelho de excluir (lixeirinha) em cada orçamento da lista",
+        "Ordens de serviço: o botão de excluir agora é a lixeirinha vermelha, igual nas outras abas",
+        "Clientes: dá para excluir mesmo quem já tem pedido; os pedidos e orçamentos continuam no app com o nome do cliente",
+        "Tudo que é excluído vai para a Lixeira e pode ser restaurado"
+      ]
+    },
     {
       "version": "1.16.21",
       "date": "17/12/2026",
@@ -649,7 +659,7 @@
     },
     {
       "path": "app.js",
-      "size": 191104
+      "size": 192688
     },
     {
       "path": "auth.js",

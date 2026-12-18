@@ -76,7 +76,7 @@
   function clientsOf(area) { const o = get('orders'), j = get('jobs'); return get('clients').filter(c => clientAreas(c, o, j).includes(area)); }
   const areaSt = (area = ui.area) => C.areaState(state(), area);
   const AREA = { producao: { label: 'Produção própria', short: 'Produção', ico: '✂' }, terceirizacao: { label: 'Terceirização', short: 'Terceirização', ico: '⇄' } };
-  const clientName = id => (find('clients', id) || {}).name || 'Cliente removido';
+  const clientName = id => (find('clients', id) || {}).name || ((get('trash').find(t => t.kind === 'clients' && t.item && t.item.id === id) || {}).item || {}).name || 'Cliente removido';
   const holidays = () => get('settings').holidays || [];
 
   // ======================= Interface básica =======================
@@ -96,9 +96,9 @@
   const ui = { area: areasOn.includes(savedArea) ? savedArea : (areasOn[0] || 'producao'), page: 'inicio', prodTab: 'quadro', finTab: 'entradas', cfgTab: 'empresa', month: '', rep: { mode: 'month', from: '', to: '' }, search: {} };
 
   let toastTimer; function toast(text) { document.querySelectorAll('.toast').forEach(x => x.remove()); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text; document.body.append(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.remove(), 3200); }
-  function confirmBox(text, okLabel = 'Excluir') {
+  function confirmBox(text, okLabel = 'Excluir', html = false) {
     return new Promise(resolve => {
-      const m = modal({ title: 'Confirmar', body: `<p>${esc(text)}</p>`, footer: `<button data-x="no">Cancelar</button><button class="danger" data-x="ok">${esc(okLabel)}</button>` });
+      const m = modal({ title: 'Confirmar', body: `<p>${html ? text : esc(text)}</p>`, footer: `<button data-x="no">Cancelar</button><button class="danger" data-x="ok">${esc(okLabel)}</button>` });
       m.el.querySelector('[data-x=no]').onclick = () => { m.close(); resolve(false); };
       m.el.querySelector('[data-x=ok]').onclick = () => { m.close(); resolve(true); };
     });
@@ -624,7 +624,7 @@
     if (q) list = list.filter(o => [clientName(o.clientId), o.contact, osNum(o.number), ...(o.pieces || []).map(p => `${p.model} ${p.fabric} ${p.color}`)].join(' ').toLowerCase().includes(q));
     list.sort((a, b) => (b.number || 0) - (a.number || 0));
     const chips = [['ativas', 'Em andamento', active.length], ['aberta', 'Abertas', by('aberta').length], ['producao', 'Em produção', by('producao').length], ['pronta', 'Prontas', by('pronta').length], ['entregue', 'Entregues', by('entregue').length], ['atrasadas', 'Atrasadas', late.length], ['todas', 'Todas', all.length]];
-    const acts = o => `<button class="small" data-act="os-open" data-id="${o.id}">✎ Editar</button><button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button><button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button><button class="small danger" data-act="os-del" data-id="${o.id}">Excluir</button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}`;
+    const acts = o => `<button class="small" data-act="os-open" data-id="${o.id}">✎ Editar</button><button class="small" data-act="os-pdf" data-id="${o.id}">🖨 Imprimir</button><button class="small" data-act="os-dup" data-id="${o.id}">Duplicar</button><button class="small btn-del" data-act="os-del" data-id="${o.id}" title="Excluir ordem de serviço" aria-label="Excluir ordem de serviço"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button>${o.orderId && find('orders', o.orderId) ? `<button class="small" data-act="os-order" data-id="${o.id}">Ver pedido</button>` : `<button class="small primary" data-act="os-to-order" data-id="${o.id}">Gerar pedido</button>`}`;
     const card = o => {
       const st = OS_STATUS[o.status] || OS_STATUS.aberta, img = (o.pieces || []).find(p => p.img), pcs = osPieces(o);
       const lines = (o.pieces || []).map(p => `<li><b>${osPieceQty(p)}×</b> ${esc(p.model || 'Peça')}${p.fabric ? ` <span class="muted">· ${esc(p.fabric)}</span>` : ''}${p.color ? ` <span class="muted">· ${esc(p.color)}</span>` : ''}</li>`).join('');
@@ -803,7 +803,7 @@
           <td data-l="Itens">${x.title && x.title !== 'Orçamento' ? `<b class="qtitle">${esc(x.title)}</b>` : ''}<span${x.title && x.title !== 'Orçamento' ? ' class="muted"' : ''} style="display:block">${esc(prods || '—')}</span><small class="muted" style="display:block">${C.piecesOf(x.items)} peças</small></td><td data-l="Data">${C.br(x.date)}</td><td data-l="Válido até" class="${st === 'vencido' ? 'late-txt' : ''}">${C.br(until)}</td>
           <td class="right nowrap"><b>${C.brl(C.itemsTotal(x.items))}</b></td><td>${QUOTE_TAG[st]}</td>
           <td><div class="qacts"><button class="small" data-act="quote-edit" data-id="${x.id}">✎ Editar</button><button class="small" data-act="quote-pdf" data-id="${x.id}">🖼 Imagem</button><button class="small" data-act="quote-dup" data-id="${x.id}" title="Fazer outro igual">Duplicar</button>
-            ${st === 'aprovado' && x.orderId ? `<button class="small" data-act="quote-order" data-id="${x.id}">Ver pedido</button>` : `<button class="small btn-ok" data-act="quote-approve" data-id="${x.id}">✓ Aprovar</button>`}<button class="small primary" data-act="quote-os" data-id="${x.id}">▤ Ordem de serviço</button></div></td></tr>`; }).join('')}
+            ${st === 'aprovado' && x.orderId ? `<button class="small" data-act="quote-order" data-id="${x.id}">Ver pedido</button>` : `<button class="small btn-ok" data-act="quote-approve" data-id="${x.id}">✓ Aprovar</button>`}<button class="small primary" data-act="quote-os" data-id="${x.id}">▤ Ordem de serviço</button><button class="small btn-del" data-act="quote-del" data-id="${x.id}" title="Excluir orçamento" aria-label="Excluir orçamento"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg></button></div></td></tr>`; }).join('')}
       </tbody></table></div>${list.length ? '' : `<div class="empty">${all.length ? 'Nenhum orçamento neste filtro.' : 'Nenhum orçamento ainda. Clique em “＋ Orçamento”.'}</div>`}</div>`;
   }
   function duplicateQuote(id) {
@@ -1439,6 +1439,8 @@
       case 'os-filter': ui.osFilter = a.dataset.f; return render();
       case 'os-pdf': e.stopPropagation(); return osPdf(id);
       case 'os-view': try { localStorage.setItem('cm-local-os-view', a.dataset.v); } catch (_) {} return render();
+      case 'quote-del': { e.stopPropagation(); const q = find('quotes', id); if (!q) return;
+        confirmBox(`Excluir o orçamento <b>${String(q.number).padStart(3, '0')}</b> de <b>${esc(clientName(q.clientId))}</b>?<br><small>Ele vai para a Lixeira (Configurações › Dados e backup) e pode ser restaurado quando quiser.</small>`, 'Excluir', true).then(ok => { if (ok) { removeById('quotes', id); render(); toast('Orçamento excluído. Está na Lixeira.'); } }); return; }
       case 'os-del': { e.stopPropagation(); deleteOS(id).then(ok => { if (ok) render(); }); return; }
       case 'os-dup': e.stopPropagation(); return duplicateOS(id);
       case 'os-to-order': e.stopPropagation(); return osToOrder(id);
@@ -1459,9 +1461,9 @@
       case 'client-wa': { e.stopPropagation(); const c = find('clients', id); if (c && c.phone) window.open(waLink(c.phone), '_blank', 'noopener'); return; }
       case 'client-copy': { e.stopPropagation(); const c = find('clients', id); if (!c || !c.phone) return; const n = c.phone.replace(/\D/g, ''); const done = () => toast(`Número copiado: ${c.phone}`); (navigator.clipboard ? navigator.clipboard.writeText(n) : Promise.reject()).then(done).catch(() => { const t = document.createElement('textarea'); t.value = n; document.body.append(t); t.select(); try { document.execCommand('copy'); done(); } catch (_) { toast(n); } t.remove(); }); return; }
       case 'client-del': { e.stopPropagation(); const c = find('clients', id); if (!c) return;
-        const used = get('orders').some(o => o.clientId === id) || get('jobs').some(j => j.clientId === id) || get('payments').some(p => p.clientId === id);
-        if (used) return toast('Este cliente tem pedidos ou pagamentos. Exclua-os antes.');
-        confirmBox(`Excluir o cliente ${c.name}?`).then(ok => { if (ok) { removeById('clients', id); render(); toast('Cliente excluído.'); } }); return; }
+        const nOrd = get('orders').filter(o => o.clientId === id).length, nQ = get('quotes').filter(q => q.clientId === id).length;
+        const extra = nOrd || nQ ? `<br><small>Ele tem ${[nOrd ? nOrd + ' pedido(s)' : '', nQ ? nQ + ' orçamento(s)' : ''].filter(Boolean).join(' e ')}. Eles <b>continuam no app</b>, com o nome do cliente.</small>` : '';
+        confirmBox(`Excluir o cliente <b>${esc(c.name)}</b>?${extra}<br><small>O cadastro vai para a Lixeira e pode ser restaurado.</small>`, 'Excluir', true).then(ok => { if (ok) { removeById('clients', id); render(); toast('Cliente excluído. Está na Lixeira.'); } }); return; }
       case 'pay-new': return openPayment({ clientId: a.dataset.client || '' });
       case 'pay-del': if (await confirmBox('Apagar este pagamento?')) { removeById('payments', id); render(); } return;
       case 'cost-new': return openCost();
