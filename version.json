@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.22",
-  "notes": "Botão de excluir direto em orçamentos, OS e clientes.",
+  "version": "1.16.23",
+  "notes": "Uso grátis até domingo, 27/12.",
   "releases": [
+    {
+      "version": "1.16.23",
+      "date": "21/12/2026",
+      "changes": [
+        "Uso grátis estendido até domingo, 27/12"
+      ]
+    },
     {
       "version": "1.16.22",
       "date": "18/12/2026",
@@ -651,7 +658,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 4141
+      "size": 4319
     },
     {
       "path": "app.css",
