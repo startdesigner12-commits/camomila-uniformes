@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.24",
-  "notes": "Uso grátis até sexta, 25/12.",
+  "version": "1.16.25",
+  "notes": "Mensagens do dia da semana.",
   "releases": [
+    {
+      "version": "1.16.25",
+      "date": "21/12/2026",
+      "changes": [
+        "Mensagens do dia de 21 a 24/12"
+      ]
+    },
     {
       "version": "1.16.24",
       "date": "21/12/2026",
@@ -665,7 +672,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 4315
+      "size": 4758
     },
     {
       "path": "app.css",
