@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.23",
-  "notes": "Uso grátis até domingo, 27/12.",
+  "version": "1.16.24",
+  "notes": "Uso grátis até sexta, 25/12.",
   "releases": [
+    {
+      "version": "1.16.24",
+      "date": "21/12/2026",
+      "changes": [
+        "Uso grátis até sexta-feira, 25/12"
+      ]
+    },
     {
       "version": "1.16.23",
       "date": "21/12/2026",
@@ -658,7 +665,7 @@
   "files": [
     {
       "path": "app-config.js",
-      "size": 4319
+      "size": 4315
     },
     {
       "path": "app.css",

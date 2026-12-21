@@ -4,8 +4,8 @@ window.APP_CONFIG = {
   // Identificação
   // créditos extras do Camom Magic, dados uma vez só (to: 'admin' = conta de administrador, ou lista de usuários)
   creditGrants: [{ id: '2026-12-11-200', to: 'admin', amount: 200 }],
-  trialEnd: '2026-12-27',
-  dailyCheer: { to: ['camila'], text: 'FORÇA PRA ENFRENTAR O DIA', days: { '2026-12-21': 'Sua última semana de misericórdia. 🙏 O Cadu, em sua infinita bondade, te concedeu mais 7 dias de acesso grátis. Depois disso, só acertando os pormenores.', '2026-12-17': 'Deus ouviu suas orações. Cadu teve piedade de você e te concedeu mais 2 dias de acesso grátis. Depois disso, só acertando os pormenores.' } }, // mensagem do dia: 1 vez por dia só para estes usuários (vale para PC e celular juntos). Para tirar: dailyCheer: null           // fim do uso grátis (aviso para todos). Para tirar o aviso: trialEnd: null
+  trialEnd: '2026-12-25',
+  dailyCheer: { to: ['camila'], text: 'FORÇA PRA ENFRENTAR O DIA', days: { '2026-12-21': 'Sua última semana de misericórdia. 🙏 O Cadu, em sua infinita bondade, te concedeu acesso grátis até sexta. Depois disso, só acertando os pormenores.', '2026-12-17': 'Deus ouviu suas orações. Cadu teve piedade de você e te concedeu mais 2 dias de acesso grátis. Depois disso, só acertando os pormenores.' } }, // mensagem do dia: 1 vez por dia só para estes usuários (vale para PC e celular juntos). Para tirar: dailyCheer: null           // fim do uso grátis (aviso para todos). Para tirar o aviso: trialEnd: null
   developers: ['cadu', 'teste.cadu'],             // programador (START DESIGN): crédito ilimitado no Camom Magic e único que libera créditos
   name: 'CAMOMILA UNIFORMES',
   shortName: 'Camomila',
