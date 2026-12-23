@@ -36,7 +36,7 @@
       <aside class="mg-side card">
         <label class="mg-drop" data-drop><input type="file" accept="image/*" data-mg="file" hidden><span class="mg-drop-ic">⇪</span><b>Abrir imagem</b><small>ou arraste aqui · ou Ctrl+V</small></label>
         <div data-sec="up" class="mg-sec">
-          <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button></div><small data-upmode-hint>A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.</small></div>
+          <div class="mg-grp"><div class="mg-l">Tipo de imagem</div><div class="viewsw mg-mini" role="group"><button data-upmode="logo" class="sel">Logo / cores chapadas</button><button data-upmode="foto">Foto / degradê</button><button data-upmode="fiel">Manter igual (só resolução)</button></div><small data-upmode-hint>A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.</small></div>
           <label class="mg-chk mg-ai" data-aiopt><input type="checkbox" data-ai checked> <span>✦ IA: recuperar detalhes <small class="muted">— redesenha bordas e traços finos sem mudar o desenho (recomendado)</small></span></label>
           <div class="mg-grp"><div class="mg-l">Ampliar</div><div class="viewsw mg-mini" role="group"><button data-upscale="2">2×</button><button data-upscale="4" class="sel">4×</button><button data-upscale="8">8×</button></div></div>
           <div class="mg-grp" data-upsharp-grp hidden><div class="mg-l">Nitidez <b data-v="upSharp">2</b></div><input type="range" min="0" max="4" step="1" value="2" data-upsharp></div>
@@ -103,7 +103,7 @@
     syncBg();
     el.querySelector('[data-mg=go]').onclick = () => run();
     el.querySelectorAll('[data-step]').forEach(b => b.onclick = () => setStep(b.dataset.step));
-    el.querySelectorAll('[data-upmode]').forEach(b => b.onclick = () => { S.upMode = b.dataset.upmode; el.querySelectorAll('[data-upmode]').forEach(x => x.classList.toggle('sel', x === b)); el.querySelector('[data-upsharp-grp]').hidden = S.upMode !== 'foto'; el.querySelector('[data-upmode-hint]').textContent = S.upMode === 'foto' ? 'Amplia suave e realça a nitidez (para fotos e artes com degradê).' : 'A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.'; if (S.src) run(); });
+    el.querySelectorAll('[data-upmode]').forEach(b => b.onclick = () => { S.upMode = b.dataset.upmode; el.querySelectorAll('[data-upmode]').forEach(x => x.classList.toggle('sel', x === b)); el.querySelector('[data-upsharp-grp]').hidden = S.upMode !== 'foto'; el.querySelector('[data-upmode-hint]').textContent = S.upMode === 'fiel' ? 'Não mexe no desenho: só aumenta a resolução e deixa os traços nítidos. Cores, transparência e detalhes ficam iguais aos da imagem original.' : S.upMode === 'foto' ? 'Amplia suave e realça a nitidez (para fotos e artes com degradê).' : 'A logo é redesenhada limpa: cores certas, círculos e retas perfeitos. Confira e aprove antes de vetorizar.'; if (S.src) run(); });
     el.querySelectorAll('[data-upscale]').forEach(b => b.onclick = () => { S.upScale = Number(b.dataset.upscale); el.querySelectorAll('[data-upscale]').forEach(x => x.classList.toggle('sel', x === b)); if (S.src) makeUpscale(); });
     el.querySelector('[data-upsharp]').oninput = e => { S.upSharp = Number(e.target.value); el.querySelector('[data-v=upSharp]').textContent = S.upSharp; };
     el.querySelector('[data-upsharp]').onchange = () => { if (S.src) makeUpscale(); };
@@ -225,7 +225,7 @@
   async function run() {
     if (!S.src) return;
     await ensureAI();
-    if (S.step === 'up' && S.upMode === 'foto') { makeUpscale(); return; }
+    if (S.step === 'up' && (S.upMode === 'foto' || S.upMode === 'fiel')) { makeUpscale(); return; }
     const img = (O.ai && S.aiCanvas) ? S.aiCanvas : S.src, long = Math.max(img.width, img.height);
     const up = Math.min(O.quality, 2600 / long), w = Math.round(img.width * up), h = Math.round(img.height * up);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -426,7 +426,25 @@
     await new Promise(r => setTimeout(r, 30));
     try {
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-      if (S.upMode === 'logo' && S.result) {
+      if (S.upMode === 'fiel') {
+        // MANTER IGUAL: base = original ampliado em etapas (cores e transparência exatas).
+        // Com IA: usa só o brilho/nitidez da IA; a cor (Cb/Cr) e a transparência vêm da base → nenhuma cor muda.
+        let cur = img, cw = img.width, ch = img.height;
+        while (cw * 2 <= W) { const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch * 2; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(cur, 0, 0, t.width, t.height); cur = t; cw = t.width; ch = t.height; }
+        g.imageSmoothingQuality = 'high'; g.drawImage(cur, 0, 0, W, H);
+        if (O.ai && S.aiCanvas) {
+          const base = g.getImageData(0, 0, W, H), b = base.data;
+          const t = document.createElement('canvas'); t.width = W; t.height = H; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(S.aiCanvas, 0, 0, W, H);
+          const a = tg.getImageData(0, 0, W, H).data;
+          for (let i = 0; i < b.length; i += 4) {
+            if (b[i + 3] === 0) continue;
+            const yA = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2], yB = 0.299 * b[i] + 0.587 * b[i + 1] + 0.114 * b[i + 2], d = yA - yB;
+            b[i] = Math.max(0, Math.min(255, b[i] + d)); b[i + 1] = Math.max(0, Math.min(255, b[i + 1] + d)); b[i + 2] = Math.max(0, Math.min(255, b[i + 2] + d));
+          }
+          g.putImageData(base, 0, 0);
+        } else sharpen(c, g, 1, k);
+        if (O.removeBg) knockBg(g, W, H);
+      } else if (S.upMode === 'logo' && S.result) {
         // redesenha a logo a partir do contorno vetorizado: borda nítida em qualquer tamanho
         if (!O.removeBg) { const bg = bgColorOf(img); if (bg) { g.fillStyle = `rgb(${bg.join(',')})`; g.fillRect(0, 0, W, H); } }
         const vi = new Image(); vi.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString(S.result, true)); await vi.decode();
@@ -484,7 +502,7 @@
     await saveBlob(blob, `${S.name} - HD.${kind}`, kind === 'jpg' ? 'image/jpeg' : 'image/png', kind.toUpperCase());
   }
   function toVector() {
-    if (S.upMode === 'foto' && S.upURL) { // vetoriza a versão melhorada
+    if ((S.upMode === 'foto' || S.upMode === 'fiel') && S.upURL) { // vetoriza a versão melhorada
       const img = new Image(); img.onload = () => { S.src = img; S.srcURL = S.upURL; S.result = null; S.palette = null; S.upURL = ''; setStep('vec'); }; img.src = S.upURL;
     } else { S.keep = S.upMode === 'logo' && !!S.result; setStep('vec'); } // o vetor é exatamente a imagem aprovada
   }

@@ -1,8 +1,15 @@
 {
   "app": "CAMOMILA-UNIFORMES",
-  "version": "1.16.25",
-  "notes": "Mensagens do dia da semana.",
+  "version": "1.16.26",
+  "notes": "Camom Magic: novo tipo \"Manter igual (só resolução)\".",
   "releases": [
+    {
+      "version": "1.16.26",
+      "date": "23/12/2026",
+      "changes": [
+        "Camom Magic: novo tipo \"Manter igual (só resolução)\" — aumenta a resolução e deixa os traços nítidos sem mudar nenhuma cor, sem redesenhar e mantendo o fundo transparente. Ideal para artes coloridas e ilustrações"
+      ]
+    },
     {
       "version": "1.16.25",
       "date": "21/12/2026",
@@ -756,7 +763,7 @@
     },
     {
       "path": "magic.js",
-      "size": 49888
+      "size": 51685
     },
     {
       "path": "magic-worker.js",
